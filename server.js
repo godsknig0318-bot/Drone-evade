@@ -120,12 +120,12 @@ function getOrCreateChannel(rawId) {
     ...preset,
     players: new Map(),
     drones: [],
-    emps: [],
+    items: [],
     events: [],
     nextDroneId: 1,
-    nextEmpId: 1,
+    nextItemId: 1,
     spawnTimer: 0.5,
-    empSpawnTimer: 12,
+    itemSpawnTimer: 8,
     empSlowTimer: 0,
     wave: 1
   };
@@ -217,7 +217,7 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null) {
     if (!p.alive || p.invulnTime > 0) continue;
     const dist = Math.hypot(p.x - drone.x, p.y - drone.y);
     if (dist < drone.blastRadius * 0.86 + 7.5) {
-      killPlayer(ch, p);
+      damagePlayer(ch, p);
     }
   }
 
@@ -227,6 +227,25 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null) {
       detonateDrone(ch, other, true, creditPlayer);
     }
   }
+}
+
+function damagePlayer(ch, p) {
+  if (!p.alive || p.invulnTime > 0) return;
+  if (p.shield > 0) {
+    p.shield -= 1;
+    p.invulnTime = 1.25;
+    ch.events.push({ kind: 'shieldBreak', id: p.id, x: p.x, y: p.y });
+    for (const d of ch.drones) {
+      const dx = d.x - p.x, dy = d.y - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (dist < 220) {
+        d.x = Math.max(24, Math.min(WORLD_W - 24, d.x + (dx / dist) * 115));
+        d.y = Math.max(24, Math.min(WORLD_H - 24, d.y + (dy / dist) * 115));
+      }
+    }
+    return;
+  }
+  killPlayer(ch, p);
 }
 
 function killPlayer(ch, p) {
@@ -240,7 +259,7 @@ function stepChannel(ch) {
   const alivePlayers = [...ch.players.values()].filter(p => p.alive);
   if (alivePlayers.length === 0) {
     if (ch.drones.length > 0) ch.drones = [];
-    if (ch.emps.length > 0) ch.emps = [];
+    if (ch.items.length > 0) ch.items = [];
     ch.wave = 1;
     ch.empSlowTimer = 0;
     return;
@@ -267,18 +286,20 @@ function stepChannel(ch) {
     }
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - DT);
     if (p.invulnTime > 0) p.invulnTime = Math.max(0, p.invulnTime - DT);
+    if (p.speedBoostTimer > 0) p.speedBoostTimer = Math.max(0, p.speedBoostTimer - DT);
 
     const mag = Math.hypot(p.ix, p.iy);
     const ix = mag > 1 ? p.ix / mag : p.ix;
     const iy = mag > 1 ? p.iy / mag : p.iy;
 
+    const baseMove = p.speedBoostTimer > 0 ? 295 * 1.38 : 295;
     if (p.dashTime > 0) {
       p.dashTime -= DT;
-      p.vx = Math.cos(p.angle) * 760;
-      p.vy = Math.sin(p.angle) * 760;
+      p.vx = Math.cos(p.angle) * (p.speedBoostTimer > 0 ? 860 : 760);
+      p.vy = Math.sin(p.angle) * (p.speedBoostTimer > 0 ? 860 : 760);
     } else {
-      const targetVx = ix * 295;
-      const targetVy = iy * 295;
+      const targetVx = ix * baseMove;
+      const targetVy = iy * baseMove;
       const smooth = 1 - Math.exp(-16 * DT);
       p.vx += (targetVx - p.vx) * smooth;
       p.vy += (targetVy - p.vy) * smooth;
@@ -301,32 +322,49 @@ function stepChannel(ch) {
     ch.spawnTimer = spawnInterval;
   }
 
-  // EMP pickups
-  ch.empSpawnTimer -= DT;
-  if (ch.empSpawnTimer <= 0 && ch.emps.length < 1) {
-    ch.emps.push({
-      id: ch.nextEmpId++,
-      x: 100 + Math.random() * (WORLD_W - 200),
-      y: 100 + Math.random() * (WORLD_H - 200),
-      life: 18
+  // Tactical field items: EMP / Shield / Speed Boost
+  ch.itemSpawnTimer -= DT;
+  if (ch.itemSpawnTimer <= 0 && ch.items.length < 3) {
+    const r = Math.random();
+    const kind = r < 0.36 ? 'emp' : (r < 0.68 ? 'shield' : 'speed');
+    ch.items.push({
+      id: ch.nextItemId++,
+      kind,
+      x: 110 + Math.random() * (WORLD_W - 220),
+      y: 110 + Math.random() * (WORLD_H - 220),
+      life: 20
     });
-    ch.empSpawnTimer = 19 + Math.random() * 6;
+    ch.itemSpawnTimer = 9 + Math.random() * 4;
   }
 
-  for (let i = ch.emps.length - 1; i >= 0; i--) {
-    const e = ch.emps[i];
-    e.life -= DT;
+  for (let i = ch.items.length - 1; i >= 0; i--) {
+    const it = ch.items[i];
+    it.life -= DT;
     let picked = false;
     for (const p of alivePlayers) {
-      if (Math.hypot(p.x - e.x, p.y - e.y) < 30) {
-        ch.empSlowTimer = 3.0;
-        p.score += 150 * p.combo * ch.scoreMult;
-        ch.events.push({ kind: 'emp', x: e.x, y: e.y, name: p.name });
+      if (Math.hypot(p.x - it.x, p.y - it.y) < 32) {
+        if (it.kind === 'emp') {
+          ch.empSlowTimer = 3.2;
+          p.score += 150 * p.combo * ch.scoreMult;
+          ch.events.push({ kind: 'emp', x: it.x, y: it.y, name: p.name });
+        } else if (it.kind === 'shield') {
+          if (p.shield < 1) {
+            p.shield = 1;
+            ch.events.push({ kind: 'pickup', item: 'shield', id: p.id, x: it.x, y: it.y, name: p.name });
+          } else {
+            p.score += 200 * p.combo * ch.scoreMult;
+            ch.events.push({ kind: 'pickup', item: 'shieldBonus', id: p.id, x: it.x, y: it.y, name: p.name });
+          }
+        } else if (it.kind === 'speed') {
+          p.speedBoostTimer = 4.5;
+          p.score += 100 * p.combo * ch.scoreMult;
+          ch.events.push({ kind: 'pickup', item: 'speed', id: p.id, x: it.x, y: it.y, name: p.name });
+        }
         picked = true;
         break;
       }
     }
-    if (picked || e.life <= 0) ch.emps.splice(i, 1);
+    if (picked || it.life <= 0) ch.items.splice(i, 1);
   }
 
   // Drones update
@@ -380,7 +418,7 @@ function stepChannel(ch) {
       }
       if (p.invulnTime <= 0 && distP < d.radius + 9) {
         detonateDrone(ch, d, false, null);
-        killPlayer(ch, p);
+        damagePlayer(ch, p);
         break;
       }
     }
@@ -424,6 +462,7 @@ setInterval(() => {
       cap: ch.cap,
       scoreMult: ch.scoreMult,
       empSlow: ch.empSlowTimer > 0,
+      empSlowTime: Number(ch.empSlowTimer.toFixed(2)),
       players: [...ch.players.values()].map(p => ({
         id: p.id,
         name: p.name,
@@ -433,10 +472,13 @@ setInterval(() => {
         angle: Number(p.angle.toFixed(2)),
         alive: p.alive,
         invuln: p.invulnTime > 0,
+        shield: p.shield || 0,
+        speedBoost: Number((p.speedBoostTimer || 0).toFixed(2)),
         dash: p.dashTime > 0,
         dashCd: Number(p.dashCooldown.toFixed(2)),
         score: Math.floor(p.score),
         combo: p.combo,
+        comboTime: Number((p.comboTimer || 0).toFixed(2)),
         wave: p.wave,
         kills: p.kills,
         elapsed: Number(p.elapsed.toFixed(1))
@@ -453,7 +495,7 @@ setInterval(() => {
         fuseTime: d.fuseTime,
         blastRadius: d.blastRadius
       })),
-      emps: ch.emps.map(e => ({ id: e.id, x: Math.round(e.x), y: Math.round(e.y) })),
+      items: ch.items.map(it => ({ id: it.id, kind: it.kind, x: Math.round(it.x), y: Math.round(it.y) })),
       events: ch.events.splice(0, ch.events.length)
     };
 
@@ -466,7 +508,8 @@ setInterval(() => {
 }, 2500);
 
 // --- HTTP Routes ---
-app.use(express.static(__dirname));
+const staticDir = fs.existsSync(path.join(__dirname, 'public', 'index.html')) ? path.join(__dirname, 'public') : __dirname;
+app.use(express.static(staticDir));
 app.get('/api/rankings', (_req, res) => res.json(getLeaderboards()));
 app.get('/api/channels', (_req, res) => res.json(getChannelCounts()));
 
@@ -511,6 +554,8 @@ io.on('connection', (socket) => {
       angle: -Math.PI / 2,
       alive: true,
       invulnTime: 2.2,
+      shield: 0,
+      speedBoostTimer: 0,
       dashTime: 0,
       dashCooldown: 0,
       score: 0,

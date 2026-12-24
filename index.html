@@ -41,6 +41,30 @@
     }
     .hud-pill.accent { border-color: rgba(56, 189, 248, 0.35); }
     .hud-pill.combo-active { border-color: rgba(245, 158, 11, 0.65); box-shadow: 0 0 12px rgba(245, 158, 11, 0.25); }
+    .combo-bar-wrap { width: 100%; height: 3px; background: rgba(148,163,184,0.2); border-radius: 2px; margin-top: 2px; overflow: hidden; }
+    .combo-bar-fill { height: 100%; width: 0%; background: var(--amber); transition: width 0.08s linear; }
+    #status-bars {
+      position: absolute; top: calc(58px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 10;
+    }
+    .status-chip {
+      display: none; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px;
+      background: rgba(8,13,23,0.78); font-size: 10px; font-weight: 700; backdrop-filter: blur(6px);
+      border: 1px solid rgba(148,163,184,0.2);
+    }
+    .status-chip.show { display: flex; }
+    .status-bar-track { width: 54px; height: 4px; border-radius: 3px; background: rgba(148,163,184,0.22); overflow: hidden; }
+    .status-bar-fill { height: 100%; width: 100%; }
+    #danger-vignette {
+      position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0;
+      background: radial-gradient(circle at center, transparent 58%, rgba(239, 68, 68, 0.42) 100%);
+      transition: opacity 0.1s linear;
+    }
+    .retry-goal {
+      display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.35);
+      color: #7dd3fc; font-size: 11.5px; font-weight: 700;
+    }
     .hud-label { font-size: 9.5px; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; line-height: 1.2; }
     .hud-value { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; color: #f8fafc; }
     .hud-value.cyan { color: var(--cyan); }
@@ -161,12 +185,13 @@
 <body>
   <div id="game-container">
     <canvas id="game-canvas"></canvas>
+    <div id="danger-vignette"></div>
 
     <div id="hud">
       <div class="hud-group">
         <div class="hud-pill accent"><span class="hud-label">TIME</span><span class="hud-value cyan" id="hud-time">00:00.0</span></div>
         <div class="hud-pill"><span class="hud-label">SCORE</span><span class="hud-value" id="hud-score">0</span></div>
-        <div class="hud-pill" id="hud-combo-pill"><span class="hud-label">COMBO</span><span class="hud-value amber" id="hud-combo">x1</span></div>
+        <div class="hud-pill" id="hud-combo-pill"><span class="hud-label">COMBO</span><span class="hud-value amber" id="hud-combo">x1</span><div class="combo-bar-wrap"><div class="combo-bar-fill" id="combo-bar-fill"></div></div></div>
         <div class="hud-pill"><span class="hud-label">WAVE</span><span class="hud-value" id="hud-wave">1</span></div>
       </div>
       <div class="hud-actions">
@@ -174,6 +199,10 @@
       </div>
     </div>
 
+    <div id="status-bars">
+      <div class="status-chip" id="chip-emp" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;"><span>EMP</span><div class="status-bar-track"><div class="status-bar-fill" id="fill-emp" style="background:#10b981;"></div></div></div>
+      <div class="status-chip" id="chip-speed" style="border-color:rgba(251,191,36,0.55);color:#fde68a;"><span>SPD</span><div class="status-bar-track"><div class="status-bar-fill" id="fill-speed" style="background:#fbbf24;"></div></div></div>
+    </div>
     <div id="rank-widget" style="display:none;">
       <button id="rank-toggle" type="button">🏆 순위</button>
       <div id="rank-panel" class="collapsed">
@@ -257,6 +286,7 @@
     <div class="overlay hidden" id="overlay-gameover">
       <div class="card">
         <h1>격추되었습니다</h1>
+        <div class="retry-goal" id="retry-goal" style="display:none;"></div>
         <div class="stats-grid">
           <div class="stat-box"><div class="label">생존 시간</div><div class="val" style="color:#38bdf8;" id="stat-time">00:00.0</div></div>
           <div class="stat-box"><div class="label">최종 점수</div><div class="val" id="stat-score">0</div></div>
@@ -316,8 +346,9 @@
 
       let latestState = null;
       let rankings = { dailyPeriod: '', weeklyPeriod: '', daily: [], weekly: [] };
-      const particles = [], shockwaves = [], floatTexts = [];
-      let shakeTime = 0, shakeMag = 0, radarAngle = 0;
+      const particles = [], shockwaves = [], floatTexts = [], scorches = [];
+      let shakeTime = 0, shakeMag = 0, radarAngle = 0, hitStopTimer = 0, mySpeedBoost = 0, myShield = 0, localBest = 0;
+      try { localBest = parseInt(localStorage.getItem("drone_rt_best") || "0", 10) || 0; } catch {}
 
       // Smooth interpolation maps (eliminates 25Hz stutter!)
       const playerVisuals = new Map();
@@ -457,6 +488,13 @@
           document.getElementById('hud-combo').textContent = `x${me.combo}`;
           document.getElementById('hud-wave').textContent = String(me.wave);
           document.getElementById('hud-combo-pill').classList.toggle('combo-active', me.combo > 1);
+          document.getElementById('combo-bar-fill').style.width = me.combo > 1 ? `${Math.min(100, (me.comboTime / 4.0) * 100)}%` : '0%';
+          mySpeedBoost = me.speedBoost || 0;
+          myShield = me.shield || 0;
+          document.getElementById('chip-emp').classList.toggle('show', (snap.empSlowTime || 0) > 0);
+          document.getElementById('fill-emp').style.width = `${Math.min(100, ((snap.empSlowTime || 0) / 3.2) * 100)}%`;
+          document.getElementById('chip-speed').classList.toggle('show', mySpeedBoost > 0);
+          document.getElementById('fill-speed').style.width = `${Math.min(100, (mySpeedBoost / 4.5) * 100)}%`;
           const ratio = Math.max(0, Math.min(1, 1 - me.dashCd / 2.0));
           document.getElementById('dash-cooldown-bar').style.height = `${ratio * 100}%`;
           document.getElementById('dash-btn').classList.toggle('cooling', me.dashCd > 0);
@@ -465,6 +503,9 @@
         for (const ev of snap.events) {
           if (ev.kind === 'explode') {
             beep(130, 32, 0.22, 'sawtooth', 0.12);
+            scorches.push({ x: ev.x, y: ev.y, r: ev.r * 0.42, life: 4.0, maxLife: 4.0 });
+            if (scorches.length > 28) scorches.shift();
+            if (ev.chain && me && Math.hypot(me.x - ev.x, me.y - ev.y) < 520) hitStopTimer = 0.032;
             shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: ev.r, color: ev.type === 'heavy' ? '#a855f7' : ev.type === 'fast' ? '#f43f5e' : '#f97316', life: 0.34, maxLife: 0.34 });
             for (let i = 0; i < 16; i++) {
               const a = Math.random() * Math.PI * 2, sp = 50 + Math.random() * 190;
@@ -478,6 +519,19 @@
             beep(880, 140, 0.35, 'sine', 0.11);
             shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 460, color: '#10b981', life: 0.55, maxLife: 0.55 });
             floatTexts.push({ x: ev.x, y: ev.y - 18, text: `${ev.name} EMP!`, color: '#10b981', life: 0.9, maxLife: 0.9 });
+          } else if (ev.kind === 'pickup') {
+            if (ev.item === 'shield' || ev.item === 'shieldBonus') {
+              beep(620, 980, 0.16, 'triangle', 0.1);
+              floatTexts.push({ x: ev.x, y: ev.y - 20, text: ev.item === 'shield' ? '보호막 장착!' : '보호막 보너스!', color: '#38bdf8', life: 0.95, maxLife: 0.95 });
+            } else if (ev.item === 'speed') {
+              beep(480, 1080, 0.18, 'sawtooth', 0.08);
+              floatTexts.push({ x: ev.x, y: ev.y - 20, text: '속도 부스트!', color: '#fbbf24', life: 0.95, maxLife: 0.95 });
+            }
+          } else if (ev.kind === 'shieldBreak') {
+            beep(720, 180, 0.25, 'triangle', 0.12);
+            shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 185, color: '#38bdf8', life: 0.42, maxLife: 0.42 });
+            floatTexts.push({ x: ev.x, y: ev.y - 24, text: '보호막 방어!', color: '#38bdf8', life: 1.0, maxLife: 1.0 });
+            if (ev.id === myId) { shakeMag = 9; shakeTime = 0.22; }
           } else if (ev.kind === 'dash' && ev.id === myId) {
             beep(520, 180, 0.13, 'triangle', 0.09);
             predLocal.dashTime = 0.16;
@@ -488,6 +542,18 @@
             document.getElementById('stat-score').textContent = ev.score.toLocaleString();
             document.getElementById('stat-kills').textContent = String(ev.kills);
             document.getElementById('stat-wave').textContent = String(ev.wave);
+            const goalEl = document.getElementById('retry-goal');
+            if (ev.score > localBest) {
+              localBest = ev.score;
+              try { localStorage.setItem('drone_rt_best', String(localBest)); } catch {}
+              goalEl.textContent = '🎉 내 최고 기록 갱신!';
+              goalEl.style.display = 'inline-block';
+            } else if (localBest > 0) {
+              goalEl.textContent = `내 최고 기록까지 ${(localBest - ev.score).toLocaleString()}점 남음`;
+              goalEl.style.display = 'inline-block';
+            } else {
+              goalEl.style.display = 'none';
+            }
             document.getElementById('overlay-gameover').classList.remove('hidden');
           }
         }
@@ -603,7 +669,9 @@
 
       let last = performance.now();
       function frame(now) {
-        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        let rawDt = Math.min(0.05, (now - last) / 1000); last = now;
+        if (hitStopTimer > 0) { hitStopTimer = Math.max(0, hitStopTimer - rawDt); rawDt *= 0.12; }
+        const dt = rawDt;
         radarAngle += dt * 0.55;
         if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
@@ -615,7 +683,8 @@
             predLocal.x += Math.cos(predLocal.angle) * 740 * dt;
             predLocal.y += Math.sin(predLocal.angle) * 740 * dt;
           } else {
-            const tvx = inp.x * 295, tvy = inp.y * 295;
+            const baseSpd = mySpeedBoost > 0 ? 295 * 1.38 : 295;
+            const tvx = inp.x * baseSpd, tvy = inp.y * baseSpd;
             const sm = 1 - Math.exp(-16 * dt);
             predLocal.vx += (tvx - predLocal.vx) * sm;
             predLocal.vy += (tvy - predLocal.vy) * sm;
@@ -645,6 +714,7 @@
         for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
         for (let i = shockwaves.length - 1; i >= 0; i--) { const s = shockwaves[i]; s.life -= dt; s.r = s.maxR * (1 - Math.pow(s.life / s.maxLife, 2)); if (s.life <= 0) shockwaves.splice(i, 1); }
         for (let i = floatTexts.length - 1; i >= 0; i--) { const f = floatTexts[i]; f.y -= 34 * dt; f.life -= dt; if (f.life <= 0) floatTexts.splice(i, 1); }
+        for (let i = scorches.length - 1; i >= 0; i--) { scorches[i].life -= dt; if (scorches[i].life <= 0) scorches.splice(i, 1); }
 
         if (inGame && predLocal.ready) {
           camera.x += (predLocal.x - camera.x) * (1 - Math.exp(-10 * dt));
@@ -661,12 +731,30 @@
         for (let y = 0; y <= WORLD_H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
 
+        for (const sc of scorches) {
+          ctx.save(); ctx.globalAlpha = (sc.life / sc.maxLife) * 0.42;
+          ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(249,115,22,0.28)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r * 0.72, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
         for (const s of shockwaves) { ctx.save(); ctx.strokeStyle = s.color; ctx.globalAlpha = s.life / s.maxLife; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
 
         if (latestState) {
-          for (const e of latestState.emps) {
-            ctx.save(); ctx.translate(e.x, e.y); ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ecfdf5'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('EMP', 0, 0.5); ctx.restore();
+          const items = latestState.items || [];
+          for (const it of items) {
+            const pulse = 1 + Math.sin(radarAngle * 6 + it.id) * 0.12;
+            ctx.save(); ctx.translate(it.x, it.y);
+            const col = it.kind === 'shield' ? '#38bdf8' : (it.kind === 'speed' ? '#fbbf24' : '#10b981');
+            const label = it.kind === 'shield' ? '🛡' : (it.kind === 'speed' ? '⚡' : 'EMP');
+            ctx.strokeStyle = col; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(0, 0, 17 * pulse, 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 12;
+            ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0; ctx.fillStyle = '#0f172a';
+            ctx.font = it.kind === 'emp' ? 'bold 8.5px sans-serif' : '12px sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(label, 0, 0.8);
+            ctx.restore();
           }
           const spin = radarAngle * (latestState.empSlow ? 12 : 42);
           for (const d of latestState.drones) {
@@ -711,6 +799,8 @@
             const pa = isMe && predLocal.ready ? predLocal.angle : (playerVisuals.get(p.id)?.angle ?? p.angle);
             ctx.save(); ctx.translate(px, py);
             if (isMe) { ctx.strokeStyle = 'rgba(56,189,248,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke(); }
+            if (p.shield > 0) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
+            if (p.speedBoost > 0) { ctx.strokeStyle = 'rgba(251,191,36,0.85)'; ctx.setLineDash([5,4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 19, radarAngle * 8, radarAngle * 8 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
             drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln);
             ctx.restore();
             ctx.save(); ctx.font = '600 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)'; ctx.fillText(p.name, px, py - 19); ctx.restore();
@@ -720,6 +810,46 @@
         for (const f of floatTexts) { ctx.save(); ctx.globalAlpha = f.life / f.maxLife; ctx.fillStyle = f.color; ctx.font = '800 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.restore(); }
         ctx.restore();
 
+        // Danger vignette when armed drone is nearby
+        let danger = 0;
+        if (latestState && inGame && predLocal.ready) {
+          for (const d of latestState.drones) {
+            if (!d.armed) continue;
+            const dist = Math.hypot(d.x - predLocal.x, d.y - predLocal.y);
+            if (dist < 220) danger = Math.max(danger, (220 - dist) / 220);
+          }
+        }
+        document.getElementById('danger-vignette').style.opacity = danger > 0 ? String((danger * (0.55 + Math.sin(radarAngle * 22) * 0.25)).toFixed(2)) : '0';
+
+        // Off-screen indicators for incoming drones & field items
+        if (latestState && inGame) {
+          const pad = 22;
+          const halfW = width / 2, halfH = height / 2;
+          const drawArrow = (wx, wy, color, size, pulse) => {
+            const sx = (wx - camera.x) * viewScale + halfW;
+            const sy = (wy - camera.y) * viewScale + halfH;
+            if (sx >= 10 && sx <= width - 10 && sy >= 10 && sy <= height - 10) return;
+            const ang = Math.atan2(sy - halfH, sx - halfW);
+            const ex = Math.max(pad, Math.min(width - pad, halfW + Math.cos(ang) * (halfW - pad)));
+            const ey = Math.max(pad + 44, Math.min(height - pad, halfH + Math.sin(ang) * (halfH - pad)));
+            ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang);
+            ctx.fillStyle = color; ctx.globalAlpha = pulse ? (0.65 + Math.sin(radarAngle * 20) * 0.35) : 0.78;
+            ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(-size * 0.7, -size * 0.65); ctx.lineTo(-size * 0.4, 0); ctx.lineTo(-size * 0.7, size * 0.65); ctx.closePath(); ctx.fill();
+            ctx.restore();
+          };
+          for (const d of latestState.drones) {
+            const dist = Math.hypot(d.x - camera.x, d.y - camera.y);
+            if (dist < 680) {
+              const col = d.armed ? '#ef4444' : (d.type === 'fast' ? '#f43f5e' : d.type === 'heavy' ? '#a855f7' : '#f97316');
+              drawArrow(d.x, d.y, col, d.armed ? 9 : 7, d.armed);
+            }
+          }
+          for (const it of (latestState.items || [])) {
+            const col = it.kind === 'shield' ? '#38bdf8' : (it.kind === 'speed' ? '#fbbf24' : '#10b981');
+            drawArrow(it.x, it.y, col, 8, false);
+          }
+        }
+
         // Minimap
         if (latestState && inGame) {
           const isLandscape = width > height;
@@ -727,7 +857,8 @@
           const mx = isLandscape ? (width - mw - 16) : 14, my = height - mh - (width <= 640 ? 20 : 22);
           ctx.save(); ctx.fillStyle = 'rgba(7,11,18,0.78)'; ctx.strokeStyle = 'rgba(56,189,248,0.35)'; ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 8); ctx.fill(); ctx.stroke();
           const sx = mw / WORLD_W, sy = mh / WORLD_H;
-          for (const d of latestState.drones) { ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(mx + d.x * sx, my + d.y * sy, 1.8, 0, Math.PI * 2); ctx.fill(); }
+          for (const it of (latestState.items || [])) { ctx.fillStyle = it.kind === 'shield' ? '#38bdf8' : (it.kind === 'speed' ? '#fbbf24' : '#10b981'); ctx.beginPath(); ctx.arc(mx + it.x * sx, my + it.y * sy, 2.8, 0, Math.PI * 2); ctx.fill(); }
+          for (const d of latestState.drones) { ctx.fillStyle = d.armed ? '#ef4444' : '#f97316'; ctx.beginPath(); ctx.arc(mx + d.x * sx, my + d.y * sy, 1.8, 0, Math.PI * 2); ctx.fill(); }
           for (const p of latestState.players) { if (!p.alive) continue; ctx.fillStyle = p.id === myId ? '#38bdf8' : p.color; ctx.beginPath(); ctx.arc(mx + p.x * sx, my + p.y * sy, p.id === myId ? 3.2 : 2.3, 0, Math.PI * 2); ctx.fill(); }
           ctx.restore();
         }
