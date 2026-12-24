@@ -78,7 +78,7 @@ async function loadRanksFromSupabase() {
   try {
     const { dailyKey, weeklyKey } = getKstPeriods();
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave&period=in.(${encodeURIComponent(dailyKey)},${encodeURIComponent(weeklyKey)})&order=score.desc&limit=100`,
+      `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave,client_id&period=in.(${encodeURIComponent(dailyKey)},${encodeURIComponent(weeklyKey)})&order=score.desc&limit=100`,
       {
         headers: getSupabaseHeaders()
       }
@@ -92,7 +92,7 @@ async function loadRanksFromSupabase() {
     for (const r of rows) {
       if (r.bucket !== 'daily' && r.bucket !== 'weekly') continue;
       if (!next[r.bucket][r.period]) next[r.bucket][r.period] = [];
-      next[r.bucket][r.period].push({ name: r.name, score: Number(r.score) || 0, wave: Number(r.wave) || 1 });
+      next[r.bucket][r.period].push({ name: r.name, score: Number(r.score) || 0, wave: Number(r.wave) || 1, clientId: r.client_id || '' });
     }
     for (const b of ['daily', 'weekly']) {
       for (const k of Object.keys(next[b])) {
@@ -108,16 +108,18 @@ async function loadRanksFromSupabase() {
   }
 }
 
-async function upsertRankToSupabase(bucket, period, name, score, wave) {
+async function upsertRankToSupabase(bucket, period, name, score, wave, clientId = '') {
   if (!USE_SUPABASE) return;
   try {
+    const row = { bucket, period, name, score, wave, updated_at: new Date().toISOString() };
+    if (clientId) row.client_id = clientId;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rankings?on_conflict=bucket,period,name`, {
       method: 'POST',
       headers: getSupabaseHeaders({
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
       }),
-      body: JSON.stringify([{ bucket, period, name, score, wave, updated_at: new Date().toISOString() }])
+      body: JSON.stringify([row])
     });
     if (!res.ok) {
       console.error('Supabase upsert error:', res.status, await res.text());
@@ -125,6 +127,70 @@ async function upsertRankToSupabase(bucket, period, name, score, wave) {
   } catch (err) {
     console.error('Supabase upsert failed:', err.message);
   }
+}
+
+async function deleteRankFromSupabase(bucket, period, name, clientId) {
+  if (!USE_SUPABASE || !clientId) return;
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/rankings?bucket=eq.${encodeURIComponent(bucket)}&period=eq.${encodeURIComponent(period)}&name=eq.${encodeURIComponent(name)}&client_id=eq.${encodeURIComponent(clientId)}`;
+    const res = await fetch(url, {
+      method: 'DELETE',
+      headers: getSupabaseHeaders()
+    });
+    if (!res.ok) {
+      console.error('Supabase delete error:', res.status, await res.text());
+    }
+  } catch (err) {
+    console.error('Supabase delete failed:', err.message);
+  }
+}
+
+function sanitizeClientId(v) {
+  const s = String(v || '').trim();
+  return /^[a-zA-Z0-9_-]{8,64}$/.test(s) ? s : '';
+}
+
+function renameRanksForClient(clientId, newName) {
+  if (!clientId) return false;
+  const safeName = String(newName || '조종사').trim().slice(0, 10) || '조종사';
+  const { dailyKey, weeklyKey } = getKstPeriods();
+  let changed = false;
+
+  for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
+    const list = rankStore[bucket][key];
+    if (!list || list.length === 0) continue;
+    const owned = list.filter(e => e.clientId === clientId && e.name !== safeName);
+    if (owned.length === 0) continue;
+
+    let bestScore = 0, bestWave = 1;
+    const targetExisting = list.find(e => e.name === safeName);
+    if (targetExisting && targetExisting.clientId && targetExisting.clientId !== clientId) {
+      // Do not overwrite another player's existing nickname
+      continue;
+    }
+    if (targetExisting) {
+      bestScore = targetExisting.score;
+      bestWave = targetExisting.wave || 1;
+    }
+    for (const oldEntry of owned) {
+      if (oldEntry.score > bestScore) { bestScore = oldEntry.score; bestWave = oldEntry.wave || 1; }
+      else if (oldEntry.score === bestScore) bestWave = Math.max(bestWave, oldEntry.wave || 1);
+      deleteRankFromSupabase(bucket, key, oldEntry.name, clientId);
+    }
+
+    const filtered = list.filter(e => e.name !== safeName && !(e.clientId === clientId && e.name !== safeName));
+    filtered.push({ name: safeName, score: bestScore, wave: bestWave, clientId });
+    filtered.sort((a, b) => b.score - a.score);
+    rankStore[bucket][key] = filtered.slice(0, 30);
+    upsertRankToSupabase(bucket, key, safeName, bestScore, bestWave, clientId);
+    changed = true;
+  }
+
+  if (changed) {
+    scheduleSaveRanks();
+    io.emit('rankings', getLeaderboards());
+  }
+  return changed;
 }
 
 let saveTimer = null;
@@ -141,12 +207,12 @@ function scheduleSaveRanks() {
 
 function getLeaderboards() {
   const { dailyKey, weeklyKey } = getKstPeriods();
-  const daily = (rankStore.daily[dailyKey] || []).slice(0, 10);
-  const weekly = (rankStore.weekly[weeklyKey] || []).slice(0, 10);
+  const daily = (rankStore.daily[dailyKey] || []).slice(0, 10).map(({ name, score, wave }) => ({ name, score, wave }));
+  const weekly = (rankStore.weekly[weeklyKey] || []).slice(0, 10).map(({ name, score, wave }) => ({ name, score, wave }));
   return { dailyPeriod: dailyKey, weeklyPeriod: weeklyKey, daily, weekly };
 }
 
-function recordScore(name, score, wave) {
+function recordScore(name, score, wave, clientId = '') {
   const finalScore = Math.floor(score);
   if (finalScore < 50) return false;
   const safeName = String(name || '조종사').trim().slice(0, 10) || '조종사';
@@ -158,16 +224,21 @@ function recordScore(name, score, wave) {
     const list = rankStore[bucket][key];
     const existing = list.find(e => e.name === safeName);
     if (existing) {
+      let rowDirty = false;
+      if (clientId && !existing.clientId) { existing.clientId = clientId; rowDirty = true; }
       if (finalScore > existing.score) {
         existing.score = finalScore;
         existing.wave = Math.max(existing.wave || 1, wave);
         changed = true;
-        upsertRankToSupabase(bucket, key, safeName, existing.score, existing.wave);
+        rowDirty = true;
+      }
+      if (rowDirty) {
+        upsertRankToSupabase(bucket, key, safeName, existing.score, existing.wave, existing.clientId || clientId);
       }
     } else {
-      list.push({ name: safeName, score: finalScore, wave });
+      list.push({ name: safeName, score: finalScore, wave, clientId });
       changed = true;
-      upsertRankToSupabase(bucket, key, safeName, finalScore, wave);
+      upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId);
     }
     list.sort((a, b) => b.score - a.score);
     rankStore[bucket][key] = list.slice(0, 30);
@@ -345,7 +416,7 @@ function damagePlayer(ch, p) {
 function killPlayer(ch, p) {
   if (!p.alive) return;
   p.alive = false;
-  recordScore(p.name, p.score, p.wave);
+  recordScore(p.name, p.score, p.wave, p.clientId || '');
   const lb = getLeaderboards();
   const safeName = String(p.name || '조종사').trim().slice(0, 10) || '조종사';
   const dIdx = lb.daily.findIndex(e => e.name === safeName);
@@ -662,6 +733,8 @@ io.on('connection', (socket) => {
     socket.join(ch.id);
 
     const safeName = String(payload.name || '조종사').trim().slice(0, 10) || '조종사';
+    const clientId = sanitizeClientId(payload.clientId);
+    if (clientId) renameRanksForClient(clientId, safeName);
     const color = PILOT_COLORS[Math.floor(Math.random() * PILOT_COLORS.length)];
     const x = 180 + Math.random() * (WORLD_W - 360);
     const y = 180 + Math.random() * (WORLD_H - 360);
@@ -669,6 +742,7 @@ io.on('connection', (socket) => {
     ch.players.set(socket.id, {
       id: socket.id,
       name: safeName,
+      clientId,
       color,
       skin: sanitizeSkin(payload.skin),
       trail: sanitizeTrail(payload.trail),
