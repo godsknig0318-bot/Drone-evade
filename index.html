@@ -1456,7 +1456,7 @@
             ctx.restore();
           }
           const spin = radarAngle * (latestState.empSlow ? 12 : 42);
-          const isNeon = mapTheme === 'rainy';
+          const isNeon = mapTheme === 'rainy'; // rainy: Row 2 Cyber Neon, desert: Row 3 Industrial Hazard
           for (const d of latestState.drones) {
             const v = droneVisuals.get(d.id) || d;
             const emp = latestState.empSlow;
@@ -1465,121 +1465,166 @@
 
             ctx.save(); ctx.translate(v.x, v.y);
             if (d.armed) {
-              ctx.strokeStyle = 'rgba(239,68,68,0.68)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+              ctx.strokeStyle = 'rgba(239,68,68,0.72)'; ctx.lineWidth = 2.2; ctx.setLineDash([6, 5]);
               ctx.beginPath(); ctx.arc(0, 0, d.blastRadius, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
             }
             // Soft contact drop shadow
-            ctx.fillStyle = 'rgba(0,0,0,0.36)';
-            ctx.beginPath(); ctx.ellipse(-2, 4, d.radius + 5, d.radius + 3, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(0,0,0,0.40)';
+            ctx.beginPath(); ctx.ellipse(-2, 4, d.radius + 5.5, d.radius + 3.2, 0, 0, Math.PI * 2); ctx.fill();
 
             ctx.rotate(v.angle);
             if (d.type === 'std') {
               const rotors = [[-11, -11], [11, -11], [-11, 11], [11, 11]];
-              // X-frame arms
-              ctx.strokeStyle = isNeon ? '#1e293b' : '#334155'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
-              ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
               if (isNeon) {
+                // Row 2: Cyber Neon FPV
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
                 ctx.strokeStyle = baseCol; ctx.shadowColor = baseCol; ctx.shadowBlur = 7; ctx.lineWidth = 1.4;
                 ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
                 ctx.shadowBlur = 0;
-              }
-              // Rotors (Neon blur ring vs Military ducted shroud)
-              for (let i = 0; i < 4; i++) {
-                const [rx, ry] = rotors[i], ba = spin + i * 1.1;
-                if (isNeon) {
+                for (let i = 0; i < 4; i++) {
+                  const [rx, ry] = rotors[i], ba = spin + i * 1.1;
                   ctx.fillStyle = emp ? 'rgba(16,185,129,0.16)' : 'rgba(249,115,22,0.16)';
                   ctx.strokeStyle = baseCol; ctx.lineWidth = 1.4;
                   ctx.beginPath(); ctx.arc(rx, ry, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                } else {
-                  ctx.strokeStyle = '#475569'; ctx.lineWidth = 2.0;
-                  ctx.beginPath(); ctx.arc(rx, ry, 6.5, 0, Math.PI * 2); ctx.stroke();
+                  ctx.strokeStyle = '#ffedd5'; ctx.lineWidth = 1.5;
+                  ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 5.2, ry - Math.sin(ba) * 5.2); ctx.lineTo(rx + Math.cos(ba) * 5.2, ry + Math.sin(ba) * 5.2); ctx.stroke();
                 }
-                ctx.strokeStyle = isNeon ? '#ffedd5' : baseCol; ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 5.2, ry - Math.sin(ba) * 5.2); ctx.lineTo(rx + Math.cos(ba) * 5.2, ry + Math.sin(ba) * 5.2); ctx.stroke();
-              }
-              // Armored fuselage
-              ctx.fillStyle = isNeon ? '#0f172a' : '#475569';
-              ctx.strokeStyle = isNeon ? baseCol : '#1e293b'; ctx.lineWidth = isNeon ? 1.5 : 1.3;
-              if (isNeon) { ctx.shadowColor = baseCol; ctx.shadowBlur = 8; }
-              ctx.beginPath(); ctx.roundRect(-8, -5.8, 16, 11.6, 4); ctx.fill(); ctx.stroke();
-              ctx.shadowBlur = 0;
-              // Optical lens / Plasma core
-              if (isNeon) {
+                ctx.fillStyle = '#0f172a'; ctx.strokeStyle = baseCol; ctx.lineWidth = 1.6;
+                ctx.shadowColor = baseCol; ctx.shadowBlur = 8;
+                ctx.beginPath(); ctx.roundRect(-8, -5.8, 16, 11.6, 4); ctx.fill(); ctx.stroke();
+                ctx.shadowBlur = 0;
                 ctx.fillStyle = coreCol; ctx.shadowColor = coreCol; ctx.shadowBlur = 10;
                 ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
                 ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(0, 0, 1.4, 0, Math.PI * 2); ctx.fill();
               } else {
-                ctx.fillStyle = baseCol; ctx.fillRect(-3.5, -4.5, 2.2, 9);
-                ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(5.5, 0, 2.6, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = coreCol; ctx.beginPath(); ctx.arc(6.0, 0, 1.3, 0, Math.PI * 2); ctx.fill();
+                // Row 3: Industrial Hazard FPV (high contrast bright orange + yellow/black arms)
+                ctx.strokeStyle = '#18181b'; ctx.lineWidth = 5.0; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
+                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.0; ctx.setLineDash([3, 3]);
+                ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(11, 11); ctx.moveTo(11, -11); ctx.lineTo(-11, 11); ctx.stroke();
+                ctx.setLineDash([]);
+                for (let i = 0; i < 4; i++) {
+                  const [rx, ry] = rotors[i], ba = spin + i * 1.1;
+                  ctx.fillStyle = '#27272a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+                  ctx.beginPath(); ctx.arc(rx, ry, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1.8;
+                  ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 6.0, ry - Math.sin(ba) * 6.0); ctx.lineTo(rx + Math.cos(ba) * 6.0, ry + Math.sin(ba) * 6.0); ctx.stroke();
+                }
+                // Bright riveted orange chassis
+                ctx.fillStyle = emp ? '#10b981' : '#f97316';
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                ctx.beginPath(); ctx.roundRect(-8.5, -6.5, 17, 13, 3.2); ctx.fill(); ctx.stroke();
+                // Corner rivets
+                ctx.fillStyle = '#7c2d12';
+                ctx.fillRect(-6, -4.5, 1.8, 1.8); ctx.fillRect(4.2, -4.5, 1.8, 1.8);
+                ctx.fillRect(-6, 2.7, 1.8, 1.8); ctx.fillRect(4.2, 2.7, 1.8, 1.8);
+                // Front sensor lens / armed blinker
+                ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(6.5, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = d.armed && Math.sin(radarAngle * 48 + d.id) > 0 ? '#ef4444' : '#fef08a';
+                ctx.beginPath(); ctx.arc(6.8, 0, 1.5, 0, Math.PI * 2); ctx.fill();
               }
             } else if (d.type === 'fast') {
               const flk = 4 + Math.sin(spin * 2.2) * 2.8;
-              // Twin rear afterburner jets
               ctx.fillStyle = emp ? '#6ee7b7' : (isNeon ? '#fb7185' : '#fb923c');
               if (isNeon) { ctx.shadowColor = baseCol; ctx.shadowBlur = 10; }
               ctx.beginPath(); ctx.moveTo(-9, -4.8); ctx.lineTo(-15 - flk, -2.8); ctx.lineTo(-9, -1); ctx.closePath(); ctx.fill();
               ctx.beginPath(); ctx.moveTo(-9, 1); ctx.lineTo(-15 - flk, 2.8); ctx.lineTo(-9, 4.8); ctx.closePath(); ctx.fill();
               ctx.shadowBlur = 0;
-              // Swept delta wing jet body
-              ctx.fillStyle = isNeon ? '#0f172a' : '#3b4252';
-              ctx.strokeStyle = isNeon ? baseCol : '#1e293b'; ctx.lineWidth = isNeon ? 1.5 : 1.3;
-              if (isNeon) { ctx.shadowColor = baseCol; ctx.shadowBlur = 9; }
-              ctx.beginPath();
-              ctx.moveTo(16, 0); ctx.lineTo(3, -5); ctx.lineTo(-9, -13); ctx.lineTo(-12, -10.5);
-              ctx.lineTo(-7, -3); ctx.lineTo(-7, 3); ctx.lineTo(-12, 10.5); ctx.lineTo(-9, 13); ctx.lineTo(3, 5);
-              ctx.closePath(); ctx.fill(); ctx.stroke();
-              ctx.shadowBlur = 0;
-              // Wing stripes & cockpit sensor
-              ctx.fillStyle = baseCol;
+
               if (isNeon) {
-                ctx.fillRect(-5, -1.6, 13, 3.2);
+                // Row 2: Cyber Neon Delta
+                ctx.fillStyle = '#0f172a'; ctx.strokeStyle = baseCol; ctx.lineWidth = 1.6;
+                ctx.shadowColor = baseCol; ctx.shadowBlur = 9;
+                ctx.beginPath();
+                ctx.moveTo(16, 0); ctx.lineTo(3, -5); ctx.lineTo(-9, -13); ctx.lineTo(-12, -10.5);
+                ctx.lineTo(-7, -3); ctx.lineTo(-7, 3); ctx.lineTo(-12, 10.5); ctx.lineTo(-9, 13); ctx.lineTo(3, 5);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = baseCol; ctx.fillRect(-5, -1.6, 13, 3.2);
               } else {
-                ctx.beginPath(); ctx.moveTo(-1, -6.5); ctx.lineTo(-4.5, -10.5); ctx.lineTo(-7, -11.5); ctx.lineTo(-4, -5.8); ctx.closePath(); ctx.fill();
-                ctx.beginPath(); ctx.moveTo(-1, 6.5); ctx.lineTo(-4.5, 10.5); ctx.lineTo(-7, 11.5); ctx.lineTo(-4, 5.8); ctx.closePath(); ctx.fill();
-                ctx.fillStyle = coreCol; ctx.beginPath(); ctx.moveTo(14.5, 0); ctx.lineTo(9.5, -2.1); ctx.lineTo(9.5, 2.1); ctx.closePath(); ctx.fill();
+                // Row 3: Industrial Hazard Delta (vivid crimson body + yellow/black warning wing bands)
+                ctx.fillStyle = emp ? '#10b981' : '#e11d48';
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                ctx.beginPath();
+                ctx.moveTo(16.5, 0); ctx.lineTo(3, -5.2); ctx.lineTo(-9, -13.5); ctx.lineTo(-12.5, -10.5);
+                ctx.lineTo(-7, -3.2); ctx.lineTo(-7, 3.2); ctx.lineTo(-12.5, 10.5); ctx.lineTo(-9, 13.5); ctx.lineTo(3, 5.2);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                // Yellow warning stripes on wings
+                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.6;
+                ctx.beginPath(); ctx.moveTo(-2, -6.5); ctx.lineTo(-7.5, -11); ctx.moveTo(-2, 6.5); ctx.lineTo(-7.5, 11); ctx.stroke();
+                // Dark cockpit & nose core
+                ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(1, -2.5, 8.5, 5, 2.2); ctx.fill();
+                ctx.fillStyle = d.armed && Math.sin(radarAngle * 48 + d.id) > 0 ? '#fef08a' : '#fda4af';
+                ctx.beginPath(); ctx.arc(13.5, 0, 1.8, 0, Math.PI * 2); ctx.fill();
               }
             } else {
               // Heavy 6-rotor hexacopter
-              for (let i = 0; i < 6; i++) {
-                const a = (Math.PI / 3) * i;
-                const rx = Math.cos(a) * 20, ry = Math.sin(a) * 20;
-                ctx.strokeStyle = isNeon ? '#1e1b4b' : '#334155'; ctx.lineWidth = 4;
-                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
-                if (isNeon) {
+              if (isNeon) {
+                // Row 2: Cyber Neon Hexa
+                for (let i = 0; i < 6; i++) {
+                  const a = (Math.PI / 3) * i;
+                  const rx = Math.cos(a) * 20, ry = Math.sin(a) * 20;
+                  ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = 4;
+                  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
                   ctx.strokeStyle = baseCol; ctx.lineWidth = 1.3;
                   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
                   ctx.fillStyle = emp ? 'rgba(16,185,129,0.16)' : 'rgba(168,85,247,0.18)';
                   ctx.strokeStyle = baseCol; ctx.lineWidth = 1.4;
                   ctx.beginPath(); ctx.arc(rx, ry, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                } else {
-                  ctx.strokeStyle = '#475569'; ctx.lineWidth = 2.0;
-                  ctx.beginPath(); ctx.arc(rx, ry, 6.8, 0, Math.PI * 2); ctx.stroke();
+                  const ba = -spin + i * 0.9;
+                  ctx.strokeStyle = '#f3e8ff'; ctx.lineWidth = 1.5;
+                  ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 5.2, ry - Math.sin(ba) * 5.2); ctx.lineTo(rx + Math.cos(ba) * 5.2, ry + Math.sin(ba) * 5.2); ctx.stroke();
                 }
-                const ba = -spin + i * 0.9;
-                ctx.strokeStyle = isNeon ? '#f3e8ff' : baseCol; ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 5.2, ry - Math.sin(ba) * 5.2); ctx.lineTo(rx + Math.cos(ba) * 5.2, ry + Math.sin(ba) * 5.2); ctx.stroke();
-              }
-              // Octagonal heavy armored hull
-              ctx.fillStyle = isNeon ? '#1e1b4b' : '#3f4756';
-              ctx.strokeStyle = isNeon ? baseCol : '#1e293b'; ctx.lineWidth = isNeon ? 1.8 : 1.5;
-              if (isNeon) { ctx.shadowColor = baseCol; ctx.shadowBlur = 11; }
-              ctx.beginPath();
-              for (let k = 0; k < 8; k++) {
-                const ha = (Math.PI / 4) * k + 0.39;
-                const hx = Math.cos(ha) * 12, hy = Math.sin(ha) * 12;
-                if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
-              }
-              ctx.closePath(); ctx.fill(); ctx.stroke();
-              ctx.shadowBlur = 0;
-              // Core / Warhead
-              if (isNeon) {
+                ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = baseCol; ctx.lineWidth = 1.8;
+                ctx.shadowColor = baseCol; ctx.shadowBlur = 11;
+                ctx.beginPath();
+                for (let k = 0; k < 8; k++) {
+                  const ha = (Math.PI / 4) * k + 0.39;
+                  const hx = Math.cos(ha) * 12, hy = Math.sin(ha) * 12;
+                  if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+                }
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.shadowBlur = 0;
                 ctx.fillStyle = coreCol; ctx.shadowColor = coreCol; ctx.shadowBlur = 12;
                 ctx.beginPath(); ctx.arc(0, 0, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
                 ctx.fillStyle = '#faf5ff'; ctx.beginPath(); ctx.arc(0, 0, 2.3, 0, Math.PI * 2); ctx.fill();
               } else {
-                ctx.fillStyle = baseCol; ctx.fillRect(-7, -3.5, 3, 7); ctx.fillRect(4, -3.5, 3, 7);
-                ctx.fillStyle = coreCol; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill();
+                // Row 3: Industrial Hazard Hexa (vivid purple armor + hazard arms + 3 explosive canisters!)
+                for (let i = 0; i < 6; i++) {
+                  const a = (Math.PI / 3) * i;
+                  const rx = Math.cos(a) * 20, ry = Math.sin(a) * 20;
+                  ctx.strokeStyle = '#18181b'; ctx.lineWidth = 4.6;
+                  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
+                  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8; ctx.setLineDash([2.5, 2.5]);
+                  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
+                  ctx.setLineDash([]);
+                  ctx.fillStyle = emp ? '#065f46' : '#6b21a8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
+                  ctx.beginPath(); ctx.arc(rx, ry, 7.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                  const ba = -spin + i * 0.9;
+                  ctx.strokeStyle = '#f3e8ff'; ctx.lineWidth = 1.6;
+                  ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 5.0, ry - Math.sin(ba) * 5.0); ctx.lineTo(rx + Math.cos(ba) * 5.0, ry + Math.sin(ba) * 5.0); ctx.stroke();
+                }
+                // Vivid octagonal armored hull
+                ctx.fillStyle = emp ? '#10b981' : '#9333ea';
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.0;
+                ctx.beginPath();
+                for (let k = 0; k < 8; k++) {
+                  const ha = (Math.PI / 4) * k + 0.39;
+                  const hx = Math.cos(ha) * 12.5, hy = Math.sin(ha) * 12.5;
+                  if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+                }
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                // Yellow caution side plates
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(-8.5, -4, 2.5, 8);
+                ctx.fillRect(6.0, -4, 2.5, 8);
+                // Strapped 3 explosive canisters in center
+                const canCol = d.armed && Math.sin(radarAngle * 48 + d.id) > 0 ? '#ef4444' : '#f472b6';
+                ctx.fillStyle = canCol; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 0.9;
+                ctx.fillRect(-4.2, -5.2, 2.6, 10.4); ctx.strokeRect(-4.2, -5.2, 2.6, 10.4);
+                ctx.fillRect(-1.3, -5.2, 2.6, 10.4); ctx.strokeRect(-1.3, -5.2, 2.6, 10.4);
+                ctx.fillRect(1.6, -5.2, 2.6, 10.4); ctx.strokeRect(1.6, -5.2, 2.6, 10.4);
               }
             }
             ctx.restore();
