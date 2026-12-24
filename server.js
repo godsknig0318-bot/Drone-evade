@@ -1,0 +1,580 @@
+const express = require('express');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
+
+const PORT = process.env.PORT || 3000;
+const WORLD_W = 1920;
+const WORLD_H = 1280;
+const TICK_HZ = 25;
+const DT = 1 / TICK_HZ;
+
+const CHANNEL_PRESETS = {
+  'kr-1': { id: 'kr-1', name: '채널 1 · 서울', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
+  'kr-2': { id: 'kr-2', name: '채널 2 · 부산', cap: 20, speedMult: 0.96, scoreMult: 1.0 },
+  'hard': { id: 'hard', name: '과부하 · HARD', cap: 20, speedMult: 1.18, scoreMult: 1.3 }
+};
+
+const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
+
+// --- KST Daily & Weekly Leaderboard Storage ---
+const DATA_DIR = path.join(__dirname, 'data');
+const RANK_FILE = path.join(DATA_DIR, 'rankings.json');
+
+function getKstPeriods() {
+  const now = new Date(Date.now() + 9 * 3600 * 1000);
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(now.getUTCDate()).padStart(2, '0');
+  const startOfYear = new Date(Date.UTC(y, 0, 1));
+  const dayOfYear = Math.floor((Date.UTC(y, now.getUTCMonth(), now.getUTCDate()) - startOfYear) / 86400000) + 1;
+  const wk = String(Math.ceil(dayOfYear / 7)).padStart(2, '0');
+  return { dailyKey: `${y}-${m}-${d}`, weeklyKey: `${y}-W${wk}` };
+}
+
+let rankStore = { daily: {}, weekly: {} };
+try {
+  if (fs.existsSync(RANK_FILE)) {
+    rankStore = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
+  }
+} catch {
+  rankStore = { daily: {}, weekly: {} };
+}
+
+let saveTimer = null;
+function scheduleSaveRanks() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(RANK_FILE, JSON.stringify(rankStore, null, 2), 'utf8');
+    } catch {}
+  }, 1000);
+}
+
+function getLeaderboards() {
+  const { dailyKey, weeklyKey } = getKstPeriods();
+  const daily = (rankStore.daily[dailyKey] || []).slice(0, 10);
+  const weekly = (rankStore.weekly[weeklyKey] || []).slice(0, 10);
+  return { dailyPeriod: dailyKey, weeklyPeriod: weeklyKey, daily, weekly };
+}
+
+function recordScore(name, score, wave) {
+  const finalScore = Math.floor(score);
+  if (finalScore < 50) return false;
+  const safeName = String(name || '조종사').trim().slice(0, 10) || '조종사';
+  const { dailyKey, weeklyKey } = getKstPeriods();
+  let changed = false;
+
+  for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
+    if (!rankStore[bucket][key]) rankStore[bucket][key] = [];
+    const list = rankStore[bucket][key];
+    const existing = list.find(e => e.name === safeName);
+    if (existing) {
+      if (finalScore > existing.score) {
+        existing.score = finalScore;
+        existing.wave = Math.max(existing.wave || 1, wave);
+        changed = true;
+      }
+    } else {
+      list.push({ name: safeName, score: finalScore, wave });
+      changed = true;
+    }
+    list.sort((a, b) => b.score - a.score);
+    rankStore[bucket][key] = list.slice(0, 30);
+  }
+
+  if (changed) {
+    scheduleSaveRanks();
+    io.emit('rankings', getLeaderboards());
+  }
+  return changed;
+}
+
+// --- Channel Simulation State ---
+const channels = new Map();
+
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function getOrCreateChannel(rawId) {
+  const id = String(rawId || 'kr-1').trim().slice(0, 16) || 'kr-1';
+  if (channels.has(id)) return channels.get(id);
+  const preset = CHANNEL_PRESETS[id] || {
+    id,
+    name: `#${id}`,
+    cap: 20,
+    speedMult: 1.0,
+    scoreMult: 1.0
+  };
+  const ch = {
+    ...preset,
+    players: new Map(),
+    drones: [],
+    emps: [],
+    events: [],
+    nextDroneId: 1,
+    nextEmpId: 1,
+    spawnTimer: 0.5,
+    empSpawnTimer: 12,
+    empSlowTimer: 0,
+    wave: 1
+  };
+  channels.set(id, ch);
+  return ch;
+}
+
+Object.keys(CHANNEL_PRESETS).forEach(id => getOrCreateChannel(id));
+
+function getChannelCounts() {
+  const counts = {};
+  for (const [id, ch] of channels.entries()) {
+    counts[id] = { online: ch.players.size, cap: ch.cap, name: ch.name };
+  }
+  return counts;
+}
+
+function spawnDroneInChannel(ch, typeOverride = null) {
+  const alivePlayers = [...ch.players.values()].filter(p => p.alive);
+  if (alivePlayers.length === 0) return;
+
+  const target = alivePlayers[Math.floor(Math.random() * alivePlayers.length)];
+  const margin = 420 + Math.random() * 140;
+  const a = Math.random() * Math.PI * 2;
+  const x = Math.max(28, Math.min(WORLD_W - 28, target.x + Math.cos(a) * margin));
+  const y = Math.max(28, Math.min(WORLD_H - 28, target.y + Math.sin(a) * margin));
+
+  let type = typeOverride;
+  if (!type) {
+    const r = Math.random();
+    if (ch.wave >= 2 && r > 0.72) type = 'heavy';
+    else if (r > 0.44) type = 'fast';
+    else type = 'std';
+  }
+
+  const speedScale = (1 + Math.min(0.85, (ch.wave - 1) * 0.085)) * ch.speedMult;
+  const defs = {
+    std:   { radius: 12, speed: 188 * speedScale, turnRate: 3.65, armDist: 82, fuseTime: 0.45, blastRadius: 72, scoreVal: 120 },
+    fast:  { radius: 9,  speed: 292 * speedScale, turnRate: 2.15, armDist: 62, fuseTime: 0.30, blastRadius: 54, scoreVal: 180 },
+    heavy: { radius: 17, speed: 134 * speedScale, turnRate: 2.40, armDist: 108, fuseTime: 0.70, blastRadius: 116, scoreVal: 260 }
+  };
+  const d = defs[type];
+  ch.drones.push({
+    id: ch.nextDroneId++,
+    type,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    angle: Math.atan2(target.y - y, target.x - x),
+    radius: d.radius,
+    speed: d.speed,
+    turnRate: d.turnRate,
+    armDist: d.armDist,
+    fuseTime: d.fuseTime,
+    fuse: 0,
+    armed: false,
+    blastRadius: d.blastRadius,
+    scoreVal: d.scoreVal,
+    nearMissedBy: new Set(),
+    age: 0,
+    dead: false
+  });
+}
+
+function detonateDrone(ch, drone, byChain = false, creditPlayer = null) {
+  if (drone.dead) return;
+  drone.dead = true;
+  ch.events.push({
+    kind: 'explode',
+    x: drone.x,
+    y: drone.y,
+    r: drone.blastRadius,
+    type: drone.type,
+    chain: byChain
+  });
+
+  if (creditPlayer && creditPlayer.alive) {
+    creditPlayer.kills += 1;
+    const pts = drone.scoreVal * creditPlayer.combo * (byChain ? 1.5 : 1) * ch.scoreMult;
+    creditPlayer.score += pts;
+    if (byChain) {
+      creditPlayer.combo = Math.min(5, creditPlayer.combo + 1);
+      creditPlayer.comboTimer = 4.0;
+    }
+  }
+
+  for (const p of ch.players.values()) {
+    if (!p.alive || p.invulnTime > 0) continue;
+    const dist = Math.hypot(p.x - drone.x, p.y - drone.y);
+    if (dist < drone.blastRadius * 0.86 + 7.5) {
+      killPlayer(ch, p);
+    }
+  }
+
+  for (const other of ch.drones) {
+    if (other.dead || other === drone) continue;
+    if (Math.hypot(other.x - drone.x, other.y - drone.y) < drone.blastRadius * 0.92 + other.radius) {
+      detonateDrone(ch, other, true, creditPlayer);
+    }
+  }
+}
+
+function killPlayer(ch, p) {
+  if (!p.alive) return;
+  p.alive = false;
+  ch.events.push({ kind: 'playerDead', id: p.id, name: p.name, x: p.x, y: p.y, score: Math.floor(p.score), wave: p.wave, kills: p.kills, time: p.elapsed });
+  recordScore(p.name, p.score, p.wave);
+}
+
+function stepChannel(ch) {
+  const alivePlayers = [...ch.players.values()].filter(p => p.alive);
+  if (alivePlayers.length === 0) {
+    if (ch.drones.length > 0) ch.drones = [];
+    if (ch.emps.length > 0) ch.emps = [];
+    ch.wave = 1;
+    ch.empSlowTimer = 0;
+    return;
+  }
+
+  const maxElapsed = alivePlayers.reduce((mx, p) => Math.max(mx, p.elapsed), 0);
+  ch.wave = 1 + Math.floor(maxElapsed / 11);
+
+  if (ch.empSlowTimer > 0) ch.empSlowTimer = Math.max(0, ch.empSlowTimer - DT);
+
+  // Players update
+  for (const p of alivePlayers) {
+    p.elapsed += DT;
+    const nextWave = 1 + Math.floor(p.elapsed / 11);
+    if (nextWave > p.wave) {
+      p.wave = nextWave;
+      ch.events.push({ kind: 'waveUp', id: p.id, wave: p.wave });
+    }
+
+    p.score += DT * 18 * p.combo * ch.scoreMult;
+    if (p.combo > 1) {
+      p.comboTimer -= DT;
+      if (p.comboTimer <= 0) p.combo = 1;
+    }
+    if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - DT);
+    if (p.invulnTime > 0) p.invulnTime = Math.max(0, p.invulnTime - DT);
+
+    const mag = Math.hypot(p.ix, p.iy);
+    const ix = mag > 1 ? p.ix / mag : p.ix;
+    const iy = mag > 1 ? p.iy / mag : p.iy;
+
+    if (p.dashTime > 0) {
+      p.dashTime -= DT;
+      p.vx = Math.cos(p.angle) * 760;
+      p.vy = Math.sin(p.angle) * 760;
+    } else {
+      const targetVx = ix * 295;
+      const targetVy = iy * 295;
+      const smooth = 1 - Math.exp(-16 * DT);
+      p.vx += (targetVx - p.vx) * smooth;
+      p.vy += (targetVy - p.vy) * smooth;
+      if (mag > 0.08) p.angle = Math.atan2(iy, ix);
+    }
+
+    p.x = Math.max(24, Math.min(WORLD_W - 24, p.x + p.vx * DT));
+    p.y = Math.max(24, Math.min(WORLD_H - 24, p.y + p.vy * DT));
+  }
+
+  // Drone spawning scales smoothly with wave & online players
+  ch.spawnTimer -= DT;
+  const maxDrones = Math.min(38, 7 + ch.wave * 3 + alivePlayers.length * 2);
+  const spawnInterval = Math.max(0.28, 1.32 - (ch.wave - 1) * 0.12 - Math.min(0.25, alivePlayers.length * 0.04));
+  if (ch.spawnTimer <= 0 && ch.drones.length < maxDrones) {
+    spawnDroneInChannel(ch);
+    if (ch.wave >= 2 && Math.random() < 0.4 && ch.drones.length < maxDrones) {
+      spawnDroneInChannel(ch, Math.random() < 0.65 ? 'fast' : 'std');
+    }
+    ch.spawnTimer = spawnInterval;
+  }
+
+  // EMP pickups
+  ch.empSpawnTimer -= DT;
+  if (ch.empSpawnTimer <= 0 && ch.emps.length < 1) {
+    ch.emps.push({
+      id: ch.nextEmpId++,
+      x: 100 + Math.random() * (WORLD_W - 200),
+      y: 100 + Math.random() * (WORLD_H - 200),
+      life: 18
+    });
+    ch.empSpawnTimer = 19 + Math.random() * 6;
+  }
+
+  for (let i = ch.emps.length - 1; i >= 0; i--) {
+    const e = ch.emps[i];
+    e.life -= DT;
+    let picked = false;
+    for (const p of alivePlayers) {
+      if (Math.hypot(p.x - e.x, p.y - e.y) < 30) {
+        ch.empSlowTimer = 3.0;
+        p.score += 150 * p.combo * ch.scoreMult;
+        ch.events.push({ kind: 'emp', x: e.x, y: e.y, name: p.name });
+        picked = true;
+        break;
+      }
+    }
+    if (picked || e.life <= 0) ch.emps.splice(i, 1);
+  }
+
+  // Drones update
+  const empFactor = ch.empSlowTimer > 0 ? 0.42 : 1.0;
+  for (const d of ch.drones) {
+    if (d.dead) continue;
+    d.age += DT;
+
+    let nearest = null;
+    let minDist = Infinity;
+    for (const p of alivePlayers) {
+      const dist = Math.hypot(p.x - d.x, p.y - d.y);
+      if (dist < minDist) { minDist = dist; nearest = p; }
+    }
+    if (!nearest) continue;
+
+    if (!d.armed) {
+      const targetA = Math.atan2(nearest.y - d.y, nearest.x - d.x);
+      const diff = normalizeAngle(targetA - d.angle);
+      const maxTurn = d.turnRate * empFactor * DT;
+      d.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
+      if (minDist < d.armDist) {
+        d.armed = true;
+        d.fuse = d.fuseTime;
+        ch.events.push({ kind: 'arm', x: d.x, y: d.y });
+      }
+    } else {
+      const targetA = Math.atan2(nearest.y - d.y, nearest.x - d.x);
+      const diff = normalizeAngle(targetA - d.angle);
+      const maxTurn = d.turnRate * 0.28 * empFactor * DT;
+      d.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
+      d.fuse -= DT * (ch.empSlowTimer > 0 ? 0.6 : 1);
+    }
+
+    const spd = d.speed * empFactor * (d.armed ? 1.12 : 1.0);
+    d.vx = Math.cos(d.angle) * spd;
+    d.vy = Math.sin(d.angle) * spd;
+    d.x += d.vx * DT;
+    d.y += d.vy * DT;
+
+    for (const p of alivePlayers) {
+      const distP = Math.hypot(p.x - d.x, p.y - d.y);
+      if (!d.nearMissedBy.has(p.id) && distP < d.radius + 36 && distP > d.radius + 11) {
+        d.nearMissedBy.add(p.id);
+        p.combo = Math.min(5, p.combo + 1);
+        p.comboTimer = 4.0;
+        const bonus = Math.floor(80 * p.combo * ch.scoreMult);
+        p.score += bonus;
+        p.dashCooldown = Math.max(0, p.dashCooldown - 0.35);
+        ch.events.push({ kind: 'nearmiss', id: p.id, x: p.x, y: p.y, bonus });
+      }
+      if (p.invulnTime <= 0 && distP < d.radius + 9) {
+        detonateDrone(ch, d, false, null);
+        killPlayer(ch, p);
+        break;
+      }
+    }
+
+    if (!d.dead && d.armed && d.fuse <= 0) {
+      detonateDrone(ch, d, false, nearest);
+    }
+  }
+
+  // Drone-to-drone collisions
+  for (let i = 0; i < ch.drones.length; i++) {
+    const a = ch.drones[i];
+    if (a.dead || a.age < 0.35) continue;
+    for (let j = i + 1; j < ch.drones.length; j++) {
+      const b = ch.drones[j];
+      if (b.dead || b.age < 0.35) continue;
+      if (Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius + 2) {
+        const credit = alivePlayers.reduce((best, p) => {
+          const da = Math.hypot(p.x - a.x, p.y - a.y);
+          return !best || da < best.d ? { p, d: da } : best;
+        }, null);
+        detonateDrone(ch, a, true, credit ? credit.p : null);
+        detonateDrone(ch, b, true, credit ? credit.p : null);
+        break;
+      }
+    }
+  }
+
+  ch.drones = ch.drones.filter(d => !d.dead);
+}
+
+// Broadcast loop at 25Hz
+setInterval(() => {
+  for (const ch of channels.values()) {
+    if (ch.players.size === 0) continue;
+    stepChannel(ch);
+
+    const snapshot = {
+      ch: ch.id,
+      name: ch.name,
+      cap: ch.cap,
+      scoreMult: ch.scoreMult,
+      empSlow: ch.empSlowTimer > 0,
+      players: [...ch.players.values()].map(p => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        angle: Number(p.angle.toFixed(2)),
+        alive: p.alive,
+        invuln: p.invulnTime > 0,
+        dash: p.dashTime > 0,
+        dashCd: Number(p.dashCooldown.toFixed(2)),
+        score: Math.floor(p.score),
+        combo: p.combo,
+        wave: p.wave,
+        kills: p.kills,
+        elapsed: Number(p.elapsed.toFixed(1))
+      })),
+      drones: ch.drones.map(d => ({
+        id: d.id,
+        type: d.type,
+        x: Math.round(d.x),
+        y: Math.round(d.y),
+        angle: Number(d.angle.toFixed(2)),
+        radius: d.radius,
+        armed: d.armed,
+        fuse: Number(Math.max(0, d.fuse).toFixed(2)),
+        fuseTime: d.fuseTime,
+        blastRadius: d.blastRadius
+      })),
+      emps: ch.emps.map(e => ({ id: e.id, x: Math.round(e.x), y: Math.round(e.y) })),
+      events: ch.events.splice(0, ch.events.length)
+    };
+
+    io.to(ch.id).emit('state', snapshot);
+  }
+}, 1000 / TICK_HZ);
+
+setInterval(() => {
+  io.emit('channels', getChannelCounts());
+}, 2500);
+
+// --- HTTP Routes ---
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/api/rankings', (_req, res) => res.json(getLeaderboards()));
+app.get('/api/channels', (_req, res) => res.json(getChannelCounts()));
+
+// --- Socket.IO Connection ---
+io.on('connection', (socket) => {
+  let currentChId = null;
+
+  socket.emit('channels', getChannelCounts());
+  socket.emit('rankings', getLeaderboards());
+
+  socket.on('join', (payload = {}) => {
+    const ch = getOrCreateChannel(payload.channelId);
+    if (ch.players.size >= ch.cap) {
+      socket.emit('joinError', { message: '채널이 가득 찼습니다.' });
+      return;
+    }
+
+    if (currentChId && channels.has(currentChId)) {
+      const prev = channels.get(currentChId);
+      prev.players.delete(socket.id);
+      socket.leave(currentChId);
+    }
+
+    currentChId = ch.id;
+    socket.join(ch.id);
+
+    const safeName = String(payload.name || '조종사').trim().slice(0, 10) || '조종사';
+    const color = PILOT_COLORS[Math.floor(Math.random() * PILOT_COLORS.length)];
+    const x = 180 + Math.random() * (WORLD_W - 360);
+    const y = 180 + Math.random() * (WORLD_H - 360);
+
+    ch.players.set(socket.id, {
+      id: socket.id,
+      name: safeName,
+      color,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      ix: 0,
+      iy: 0,
+      angle: -Math.PI / 2,
+      alive: true,
+      invulnTime: 2.2,
+      dashTime: 0,
+      dashCooldown: 0,
+      score: 0,
+      combo: 1,
+      comboTimer: 0,
+      wave: 1,
+      kills: 0,
+      elapsed: 0
+    });
+
+    if (ch.drones.length < 4) {
+      spawnDroneInChannel(ch, 'std');
+      spawnDroneInChannel(ch, 'std');
+      spawnDroneInChannel(ch, 'fast');
+    }
+
+    socket.emit('joined', { id: socket.id, ch: ch.id, name: ch.name });
+    io.emit('channels', getChannelCounts());
+  });
+
+  socket.on('input', (vec = {}) => {
+    if (!currentChId) return;
+    const ch = channels.get(currentChId);
+    if (!ch) return;
+    const p = ch.players.get(socket.id);
+    if (!p || !p.alive) return;
+    p.ix = Math.max(-1, Math.min(1, Number(vec.x) || 0));
+    p.iy = Math.max(-1, Math.min(1, Number(vec.y) || 0));
+  });
+
+  socket.on('dash', () => {
+    if (!currentChId) return;
+    const ch = channels.get(currentChId);
+    if (!ch) return;
+    const p = ch.players.get(socket.id);
+    if (!p || !p.alive || p.dashCooldown > 0) return;
+    if (Math.hypot(p.ix, p.iy) > 0.1) p.angle = Math.atan2(p.iy, p.ix);
+    p.dashTime = 0.17;
+    p.invulnTime = Math.max(p.invulnTime, 0.25);
+    p.dashCooldown = 2.0;
+    ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y });
+  });
+
+  socket.on('leave', () => {
+    if (!currentChId) return;
+    const ch = channels.get(currentChId);
+    if (ch) {
+      ch.players.delete(socket.id);
+      socket.leave(currentChId);
+    }
+    currentChId = null;
+    io.emit('channels', getChannelCounts());
+  });
+
+  socket.on('disconnect', () => {
+    if (!currentChId) return;
+    const ch = channels.get(currentChId);
+    if (ch) {
+      ch.players.delete(socket.id);
+    }
+    io.emit('channels', getChannelCounts());
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`자폭드론 피하기 실시간 서버 실행 중: http://localhost:${PORT}`);
+});

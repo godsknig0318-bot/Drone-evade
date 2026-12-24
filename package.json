@@ -1,0 +1,16 @@
+{
+  "name": "drone-evade-realtime",
+  "version": "1.0.0",
+  "description": "자폭드론 피하기 — 실시간 멀티 채널 & 일일/주간 랭킹 서버",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
