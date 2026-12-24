@@ -1490,23 +1490,32 @@
             }
             ctx.restore();
           }
-          // Distinct trail effects drawn behind players
+          // Distinct, long-lasting trail effects drawn behind players
           for (const tf of trailFx) {
             const a = Math.max(0, tf.life / tf.maxLife);
             ctx.save();
             ctx.translate(tf.x, tf.y);
             ctx.globalAlpha = a;
-            if (tf.kind === 'cyan') {
-              // Zigzag electric bolt
-              ctx.strokeStyle = tf.color; ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 10; ctx.lineWidth = 2.2;
+            if (tf.kind === 'std') {
+              // Crisp swept wind-streak line
+              ctx.rotate(tf.angle);
+              ctx.strokeStyle = tf.color; ctx.lineWidth = 2.4 * a + 0.8; ctx.lineCap = 'round';
+              ctx.beginPath(); ctx.moveTo(-tf.len, 0); ctx.lineTo(tf.len * 0.4, 0); ctx.stroke();
+            } else if (tf.kind === 'cyan') {
+              // Bold double-layered electric lightning bolt (cyan glow + white core) + spark
+              ctx.strokeStyle = '#06b6d4'; ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 16; ctx.lineWidth = 4.2 * a + 1.2;
               ctx.beginPath(); ctx.moveTo(0, 0);
               for (const [ox, oy] of tf.pts) ctx.lineTo(ox, oy);
               ctx.stroke();
+              ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 1.6 * a + 0.5;
+              ctx.stroke();
+              const last = tf.pts[tf.pts.length - 1];
+              if (last) { ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(last[0], last[1], 2.5 * a + 0.6, 0, Math.PI * 2); ctx.fill(); }
             } else if (tf.kind === 'emerald') {
-              // Expanding digital hexagon ring
+              // Rotating double concentric expanding digital hexagons
               const r = tf.r0 + (1 - a) * tf.rGrow;
-              ctx.rotate(tf.angle);
-              ctx.strokeStyle = tf.color; ctx.shadowColor = '#10b981'; ctx.shadowBlur = 8; ctx.lineWidth = 1.9;
+              ctx.rotate(tf.angle + (1 - a) * 0.9);
+              ctx.strokeStyle = tf.color; ctx.shadowColor = '#10b981'; ctx.shadowBlur = 12; ctx.lineWidth = 2.6;
               ctx.beginPath();
               for (let k = 0; k < 6; k++) {
                 const ha = (Math.PI / 3) * k;
@@ -1514,28 +1523,51 @@
                 if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
               }
               ctx.closePath(); ctx.stroke();
-            } else if (tf.kind === 'amber') {
-              // Flame teardrop + glowing ember spark
-              ctx.rotate(tf.angle);
-              ctx.fillStyle = tf.color; ctx.shadowColor = '#f97316'; ctx.shadowBlur = 10;
+              ctx.globalAlpha = a * 0.5;
+              ctx.lineWidth = 1.4;
               ctx.beginPath();
-              const s = tf.size * (0.45 + a * 0.8);
-              ctx.moveTo(s, 0); ctx.lineTo(-s * 1.1, -s * 0.65); ctx.lineTo(-s * 0.6, 0); ctx.lineTo(-s * 1.1, s * 0.65);
+              for (let k = 0; k < 6; k++) {
+                const ha = (Math.PI / 3) * k + 0.52;
+                const hx = Math.cos(ha) * (r * 0.62), hy = Math.sin(ha) * (r * 0.62);
+                if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+              }
+              ctx.closePath(); ctx.stroke();
+            } else if (tf.kind === 'amber') {
+              // Lingering scorch flame patch + sharp burning embers
+              ctx.rotate(tf.angle);
+              const s = tf.size * (0.45 + a * 0.9);
+              ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#f97316'; ctx.shadowBlur = 15;
+              ctx.beginPath();
+              ctx.moveTo(s * 1.4, 0); ctx.lineTo(-s * 1.3, -s * 0.85); ctx.lineTo(-s * 0.6, 0); ctx.lineTo(-s * 1.3, s * 0.85);
+              ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath();
+              ctx.moveTo(s * 0.8, 0); ctx.lineTo(-s * 0.55, -s * 0.38); ctx.lineTo(-s * 0.55, s * 0.38);
               ctx.closePath(); ctx.fill();
             } else if (tf.kind === 'violet') {
-              // Translucent player silhouette afterimage
+              // Full Spec-Ops silhouette afterimage with neon purple aura ring
               ctx.rotate(tf.angle);
-              ctx.globalAlpha = a * 0.62;
-              ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 1.4;
-              ctx.beginPath(); ctx.roundRect(-6, -10.5, 11, 21, 5); ctx.fill(); ctx.stroke();
-              ctx.fillStyle = '#f0abfc'; ctx.beginPath(); ctx.arc(0.5, 0, 6.2, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = a * 0.45;
+              ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.arc(0, 0, 15 + (1 - a) * 8, 0, Math.PI * 2); ctx.stroke();
+              ctx.globalAlpha = a * 0.72;
+              ctx.fillStyle = '#7e22ce'; ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 1.3;
+              // Backpack + arms + torso + helmet + visor
+              ctx.beginPath(); ctx.roundRect(-12, -6, 6.8, 12, 2); ctx.fill();
+              ctx.beginPath(); ctx.roundRect(-2.5, -13, 10, 4.4, 2); ctx.fill();
+              ctx.beginPath(); ctx.roundRect(-2.5, 8.6, 10, 4.4, 2); ctx.fill();
+              ctx.beginPath(); ctx.roundRect(-6.5, -10.5, 12, 21, 5); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(0.4, 0, 7, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#f5d0fe'; ctx.beginPath(); ctx.arc(2.1, 0, 5.2, -0.85, 0.85); ctx.closePath(); ctx.fill();
             } else if (tf.kind === 'glitch') {
-              // RGB split horizontal glitch bars
-              ctx.globalAlpha = a * 0.88;
-              const w = tf.w, h = tf.h, off = tf.off;
-              ctx.fillStyle = '#f43f5e'; ctx.fillRect(-w/2 - off, -h/2 - 2, w, h);
-              ctx.fillStyle = '#22d3ee'; ctx.fillRect(-w/2 + off, -h/2 + 2, w, h);
-              ctx.fillStyle = '#facc15'; ctx.fillRect(-w/2, -h/2, w * 0.65, h * 0.8);
+              // Animated jittering RGB split hologram scanlines + neon pixel blocks
+              const jitter = (Math.sin(radarAngle * 95 + tf.seed) * 4.5);
+              const w = tf.w, h = tf.h, off = tf.off + Math.abs(jitter) * 0.6;
+              ctx.globalAlpha = a * 0.9;
+              ctx.fillStyle = '#f43f5e'; ctx.fillRect(-w/2 - off + jitter * 0.4, -h/2 - 3, w, h);
+              ctx.fillStyle = '#22d3ee'; ctx.fillRect(-w/2 + off - jitter * 0.4, -h/2 + 3, w, h);
+              ctx.fillStyle = '#a855f7'; ctx.fillRect(-w/2 + jitter, -h/2, w * 0.5, h * 0.9);
+              ctx.fillStyle = '#facc15'; ctx.fillRect(w * 0.15 - jitter * 0.6, h * 0.7, 5, 5);
             }
             ctx.restore();
           }
@@ -1555,35 +1587,36 @@
             if (p.dash || (isMe && predLocal.dashTime > 0)) {
               const backA = pa + Math.PI;
               if (trailId === 'cyan') {
-                if (Math.random() < 0.75) {
+                if (Math.random() < 0.88) {
                   const pts = [];
                   let lx = 0, ly = 0;
-                  for (let s = 1; s <= 3; s++) {
-                    lx += Math.cos(backA) * 11 + (Math.random() - 0.5) * 12;
-                    ly += Math.sin(backA) * 11 + (Math.random() - 0.5) * 12;
+                  for (let s = 1; s <= 4; s++) {
+                    lx += Math.cos(backA) * (12 + Math.random() * 6) + (Math.random() - 0.5) * 18;
+                    ly += Math.sin(backA) * (12 + Math.random() * 6) + (Math.random() - 0.5) * 18;
                     pts.push([lx, ly]);
                   }
-                  trailFx.push({ kind: 'cyan', x: px, y: py, pts, color: Math.random() < 0.5 ? '#22d3ee' : '#e0f2fe', life: 0.22, maxLife: 0.22 });
+                  trailFx.push({ kind: 'cyan', x: px, y: py, pts, life: 0.78, maxLife: 0.78 });
                 }
               } else if (trailId === 'emerald') {
-                if (Math.random() < 0.48) {
-                  trailFx.push({ kind: 'emerald', x: px, y: py, angle: Math.random() * Math.PI, r0: 7, rGrow: 18, color: Math.random() < 0.5 ? '#10b981' : '#6ee7b7', life: 0.36, maxLife: 0.36 });
+                if (Math.random() < 0.58) {
+                  trailFx.push({ kind: 'emerald', x: px, y: py, angle: Math.random() * Math.PI, r0: 9, rGrow: 30, color: Math.random() < 0.5 ? '#10b981' : '#6ee7b7', life: 0.95, maxLife: 0.95 });
                 }
               } else if (trailId === 'amber') {
                 for (let k = 0; k < 2; k++) {
-                  const col = k === 0 ? '#f97316' : (Math.random() < 0.5 ? '#fbbf24' : '#ef4444');
-                  trailFx.push({ kind: 'amber', x: px + (Math.random() - 0.5) * 10, y: py + (Math.random() - 0.5) * 10, angle: backA + (Math.random() - 0.5) * 0.55, vx: Math.cos(backA) * (55 + Math.random() * 65), vy: Math.sin(backA) * (55 + Math.random() * 65), size: 5 + Math.random() * 4.5, color: col, life: 0.34, maxLife: 0.34 });
+                  trailFx.push({ kind: 'amber', x: px + (Math.random() - 0.5) * 12, y: py + (Math.random() - 0.5) * 12, angle: backA + (Math.random() - 0.5) * 0.5, vx: Math.cos(backA) * (25 + Math.random() * 45), vy: Math.sin(backA) * (25 + Math.random() * 45), size: 6.5 + Math.random() * 5, life: 0.85, maxLife: 0.85 });
                 }
               } else if (trailId === 'violet') {
-                if (Math.random() < 0.55) {
-                  trailFx.push({ kind: 'violet', x: px, y: py, angle: pa, life: 0.34, maxLife: 0.34 });
+                if (Math.random() < 0.65) {
+                  trailFx.push({ kind: 'violet', x: px, y: py, angle: pa, life: 1.10, maxLife: 1.10 });
                 }
               } else if (trailId === 'glitch') {
-                if (Math.random() < 0.72) {
-                  trailFx.push({ kind: 'glitch', x: px + (Math.random() - 0.5) * 16, y: py + (Math.random() - 0.5) * 14, w: 14 + Math.random() * 14, h: 3 + Math.random() * 4, off: 4 + Math.random() * 5, life: 0.24, maxLife: 0.24 });
+                if (Math.random() < 0.85) {
+                  trailFx.push({ kind: 'glitch', x: px + (Math.random() - 0.5) * 20, y: py + (Math.random() - 0.5) * 18, w: 20 + Math.random() * 18, h: 3.5 + Math.random() * 4.5, off: 6 + Math.random() * 7, seed: Math.random() * 100, life: 0.92, maxLife: 0.92 });
                 }
-              } else if (Math.random() < 0.65) {
-                particles.push({ x: px + (Math.random() - 0.5) * 8, y: py + (Math.random() - 0.5) * 8, vx: Math.cos(backA) * (35 + Math.random() * 40), vy: Math.sin(backA) * (35 + Math.random() * 40), size: 2.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? '#e0f2fe' : '#7dd3fc', life: 0.24, maxLife: 0.24 });
+              } else {
+                if (Math.random() < 0.75) {
+                  trailFx.push({ kind: 'std', x: px + (Math.random() - 0.5) * 14, y: py + (Math.random() - 0.5) * 14, angle: pa, vx: Math.cos(backA) * 28, vy: Math.sin(backA) * 28, len: 10 + Math.random() * 8, color: Math.random() < 0.5 ? '#e0f2fe' : '#7dd3fc', life: 0.58, maxLife: 0.58 });
+                }
               }
             }
             const isMoving = isMe ? (Math.hypot(predLocal.vx, predLocal.vy) > 25) : true;
