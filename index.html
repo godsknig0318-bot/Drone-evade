@@ -287,6 +287,13 @@
       window.addEventListener('resize', resize);
       resize();
 
+      function lerpAngle(a, b, t) {
+        let diff = b - a;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        return a + diff * t;
+      }
+
       // Web Audio SFX
       let audioCtx = null, muted = false;
       const ensureAudio = () => {
@@ -312,7 +319,15 @@
       const particles = [], shockwaves = [], floatTexts = [];
       let shakeTime = 0, shakeMag = 0, radarAngle = 0;
 
+      // Smooth interpolation maps (eliminates 25Hz stutter!)
+      const playerVisuals = new Map();
+      const droneVisuals = new Map();
+      let predLocal = { x: WORLD_W / 2, y: WORLD_H / 2, vx: 0, vy: 0, angle: -Math.PI / 2, dashTime: 0, ready: false };
+
       const nickInput = document.getElementById('nick-input');
+      const rankPanel = document.getElementById('rank-panel');
+      let lastRankRender = 0;
+
       try { nickInput.value = localStorage.getItem('drone_nick') || `조종사${Math.floor(100 + Math.random() * 900)}`; }
       catch { nickInput.value = `조종사${Math.floor(100 + Math.random() * 900)}`; }
 
@@ -341,8 +356,14 @@
         });
       }
 
-      function renderSideRank() {
+      function renderSideRank(force = false) {
         if (!latestState) return;
+        // Skip expensive DOM updates when ranking panel is closed!
+        if (!force && rankPanel.classList.contains('collapsed')) return;
+        const now = performance.now();
+        if (!force && now - lastRankRender < 480) return;
+        lastRankRender = now;
+
         const aliveCnt = latestState.players.filter(p => p.alive).length;
         document.getElementById('rank-ch-title').textContent = latestState.name;
         document.getElementById('rank-ch-count').textContent = `${aliveCnt}/${latestState.cap}`;
@@ -376,20 +397,59 @@
         rankings = data;
         updateHomeBars();
         if (!document.getElementById('overlay-ranking').classList.contains('hidden')) renderModalRank();
-        renderSideRank();
+        renderSideRank(true);
       });
 
       socket.on('joined', (info) => {
         myId = info.id;
         inGame = true;
+        predLocal.ready = false;
+        playerVisuals.clear();
+        droneVisuals.clear();
         document.getElementById('overlay-title').classList.add('hidden');
         document.getElementById('overlay-gameover').classList.add('hidden');
         document.getElementById('rank-widget').style.display = 'flex';
-        document.getElementById('rank-panel').classList.add('collapsed');
+        rankPanel.classList.add('collapsed');
       });
 
       socket.on('state', (snap) => {
         latestState = snap;
+
+        // Sync visual interpolation targets
+        const activePIds = new Set();
+        for (const p of snap.players) {
+          activePIds.add(p.id);
+          let v = playerVisuals.get(p.id);
+          if (!v || Math.hypot(v.x - p.x, v.y - p.y) > 220) {
+            playerVisuals.set(p.id, { x: p.x, y: p.y, tx: p.x, ty: p.y, angle: p.angle, ta: p.angle });
+          } else {
+            v.tx = p.x; v.ty = p.y; v.ta = p.angle;
+          }
+          if (p.id === myId) {
+            if (!predLocal.ready || Math.hypot(predLocal.x - p.x, predLocal.y - p.y) > 160) {
+              predLocal.x = p.x; predLocal.y = p.y; predLocal.angle = p.angle; predLocal.ready = true;
+            } else {
+              // Gentle authoritative reconciliation to keep movement snappy with zero snap-back
+              predLocal.x += (p.x - predLocal.x) * 0.22;
+              predLocal.y += (p.y - predLocal.y) * 0.22;
+            }
+            if (p.dash && predLocal.dashTime <= 0) predLocal.dashTime = 0.14;
+          }
+        }
+        for (const id of playerVisuals.keys()) if (!activePIds.has(id)) playerVisuals.delete(id);
+
+        const activeDIds = new Set();
+        for (const d of snap.drones) {
+          activeDIds.add(d.id);
+          let v = droneVisuals.get(d.id);
+          if (!v || Math.hypot(v.x - d.x, v.y - d.y) > 200) {
+            droneVisuals.set(d.id, { x: d.x, y: d.y, tx: d.x, ty: d.y, angle: d.angle, ta: d.angle, age: 0 });
+          } else {
+            v.tx = d.x; v.ty = d.y; v.ta = d.angle;
+          }
+        }
+        for (const id of droneVisuals.keys()) if (!activeDIds.has(id)) droneVisuals.delete(id);
+
         const me = snap.players.find(p => p.id === myId);
         if (me) {
           document.getElementById('hud-time').textContent = formatTime(me.elapsed);
@@ -401,6 +461,7 @@
           document.getElementById('dash-cooldown-bar').style.height = `${ratio * 100}%`;
           document.getElementById('dash-btn').classList.toggle('cooling', me.dashCd > 0);
         }
+
         for (const ev of snap.events) {
           if (ev.kind === 'explode') {
             beep(130, 32, 0.22, 'sawtooth', 0.12);
@@ -419,6 +480,7 @@
             floatTexts.push({ x: ev.x, y: ev.y - 18, text: `${ev.name} EMP!`, color: '#10b981', life: 0.9, maxLife: 0.9 });
           } else if (ev.kind === 'dash' && ev.id === myId) {
             beep(520, 180, 0.13, 'triangle', 0.09);
+            predLocal.dashTime = 0.16;
           } else if (ev.kind === 'playerDead' && ev.id === myId) {
             beep(250, 65, 0.5, 'sawtooth', 0.12);
             inGame = false;
@@ -429,40 +491,66 @@
             document.getElementById('overlay-gameover').classList.remove('hidden');
           }
         }
-        renderSideRank();
+        renderSideRank(false);
       });
 
-      // Input sending
+      // Responsive Input Handling (instant send on change!)
       const keys = new Set();
       let pActive = false, pId = null, jOrig = { x: 0, y: 0 }, jCurr = { x: 0, y: 0 }, jVec = { x: 0, y: 0 };
-      window.addEventListener('keydown', (e) => {
-        if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
-        keys.add(e.code);
-        if ((e.code === 'Space' || e.code === 'ShiftLeft') && inGame) { ensureAudio(); socket.emit('dash'); }
-      });
-      window.addEventListener('keyup', (e) => keys.delete(e.code));
-      canvas.addEventListener('pointerdown', (e) => { if (!inGame) return; ensureAudio(); pActive = true; pId = e.pointerId; jOrig = { x: e.clientX, y: e.clientY }; jCurr = { ...jOrig }; jVec = { x: 0, y: 0 }; });
-      window.addEventListener('pointermove', (e) => {
-        if (!pActive || e.pointerId !== pId) return;
-        const dx = e.clientX - jOrig.x, dy = e.clientY - jOrig.y, d = Math.hypot(dx, dy), mx = 50;
-        jCurr = d > mx ? { x: jOrig.x + dx / d * mx, y: jOrig.y + dy / d * mx } : { x: e.clientX, y: e.clientY };
-        jVec = d > 4 ? { x: dx / Math.max(d, mx), y: dy / Math.max(d, mx) } : { x: 0, y: 0 };
-      });
-      const endP = (e) => { if (e.pointerId === pId) { pActive = false; jVec = { x: 0, y: 0 }; } };
-      window.addEventListener('pointerup', endP);
-      window.addEventListener('pointercancel', endP);
-      document.getElementById('dash-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); if (inGame) socket.emit('dash'); });
+      let lastSentX = 0, lastSentY = 0;
 
-      setInterval(() => {
-        if (!inGame) return;
+      function getCurrentInput() {
         let x = 0, y = 0;
         if (keys.has('ArrowUp') || keys.has('KeyW')) y -= 1;
         if (keys.has('ArrowDown') || keys.has('KeyS')) y += 1;
         if (keys.has('ArrowLeft') || keys.has('KeyA')) x -= 1;
         if (keys.has('ArrowRight') || keys.has('KeyD')) x += 1;
         if (pActive) { x += jVec.x; y += jVec.y; }
-        socket.emit('input', { x, y });
-      }, 45);
+        const m = Math.hypot(x, y);
+        if (m > 1) { x /= m; y /= m; }
+        return { x, y };
+      }
+
+      function sendInputNow(force = false) {
+        if (!inGame) return;
+        const v = getCurrentInput();
+        if (force || Math.abs(v.x - lastSentX) > 0.05 || Math.abs(v.y - lastSentY) > 0.05) {
+          lastSentX = v.x; lastSentY = v.y;
+          socket.emit('input', v);
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+        keys.add(e.code);
+        sendInputNow();
+        if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && inGame) {
+          ensureAudio();
+          socket.emit('dash');
+        }
+      });
+      window.addEventListener('keyup', (e) => { keys.delete(e.code); sendInputNow(); });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!inGame) return;
+        ensureAudio();
+        pActive = true; pId = e.pointerId;
+        jOrig = { x: e.clientX, y: e.clientY }; jCurr = { ...jOrig }; jVec = { x: 0, y: 0 };
+        sendInputNow();
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!pActive || e.pointerId !== pId) return;
+        const dx = e.clientX - jOrig.x, dy = e.clientY - jOrig.y, d = Math.hypot(dx, dy), mx = 50;
+        jCurr = d > mx ? { x: jOrig.x + dx / d * mx, y: jOrig.y + dy / d * mx } : { x: e.clientX, y: e.clientY };
+        jVec = d > 4 ? { x: dx / Math.max(d, mx), y: dy / Math.max(d, mx) } : { x: 0, y: 0 };
+        sendInputNow();
+      });
+      const endP = (e) => { if (e.pointerId === pId) { pActive = false; jVec = { x: 0, y: 0 }; sendInputNow(true); } };
+      window.addEventListener('pointerup', endP);
+      window.addEventListener('pointercancel', endP);
+      document.getElementById('dash-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); if (inGame) socket.emit('dash'); });
+
+      setInterval(() => sendInputNow(true), 60);
 
       // UI Events
       document.querySelectorAll('.channel-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -485,11 +573,20 @@
         document.getElementById('rank-widget').style.display = 'none';
       });
       document.getElementById('btn-mute').addEventListener('click', () => { ensureAudio(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; });
-      document.getElementById('rank-toggle').addEventListener('click', () => document.getElementById('rank-panel').classList.toggle('collapsed'));
-      document.querySelectorAll('.rank-tab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('.rank-tab').forEach(x => x.classList.remove('active')); t.classList.add('active'); rankTab = t.dataset.tab; renderSideRank(); }));
+      document.getElementById('rank-toggle').addEventListener('click', () => {
+        rankPanel.classList.toggle('collapsed');
+        if (!rankPanel.classList.contains('collapsed')) renderSideRank(true);
+      });
+      document.querySelectorAll('.rank-tab').forEach(t => t.addEventListener('click', () => {
+        document.querySelectorAll('.rank-tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active'); rankTab = t.dataset.tab; renderSideRank(true);
+      }));
       document.getElementById('btn-home-rank').addEventListener('click', () => { renderModalRank(); document.getElementById('overlay-ranking').classList.remove('hidden'); });
       document.getElementById('btn-close-ranking').addEventListener('click', () => document.getElementById('overlay-ranking').classList.add('hidden'));
-      document.querySelectorAll('.modal-rank-tab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('.modal-rank-tab').forEach(x => x.classList.remove('active')); t.classList.add('active'); modalRankTab = t.dataset.mtab; renderModalRank(); }));
+      document.querySelectorAll('.modal-rank-tab').forEach(t => t.addEventListener('click', () => {
+        document.querySelectorAll('.modal-rank-tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active'); modalRankTab = t.dataset.mtab; renderModalRank();
+      }));
 
       // Rendering
       function drawAgent(angle, color, isMe, invuln) {
@@ -510,14 +607,48 @@
         radarAngle += dt * 0.55;
         if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
+        // Smooth local player prediction
+        if (inGame && predLocal.ready) {
+          const inp = getCurrentInput();
+          if (predLocal.dashTime > 0) {
+            predLocal.dashTime -= dt;
+            predLocal.x += Math.cos(predLocal.angle) * 740 * dt;
+            predLocal.y += Math.sin(predLocal.angle) * 740 * dt;
+          } else {
+            const tvx = inp.x * 295, tvy = inp.y * 295;
+            const sm = 1 - Math.exp(-16 * dt);
+            predLocal.vx += (tvx - predLocal.vx) * sm;
+            predLocal.vy += (tvy - predLocal.vy) * sm;
+            predLocal.x += predLocal.vx * dt;
+            predLocal.y += predLocal.vy * dt;
+            if (Math.hypot(inp.x, inp.y) > 0.08) predLocal.angle = Math.atan2(inp.y, inp.x);
+          }
+          predLocal.x = Math.max(24, Math.min(WORLD_W - 24, predLocal.x));
+          predLocal.y = Math.max(24, Math.min(WORLD_H - 24, predLocal.y));
+        }
+
+        // Smooth interpolation for all remote players & drones (60/120fps silky smooth!)
+        const pLerp = 1 - Math.exp(-16 * dt);
+        for (const v of playerVisuals.values()) {
+          v.x += (v.tx - v.x) * pLerp;
+          v.y += (v.ty - v.y) * pLerp;
+          v.angle = lerpAngle(v.angle, v.ta, pLerp);
+        }
+        const dLerp = 1 - Math.exp(-15 * dt);
+        for (const v of droneVisuals.values()) {
+          v.x += (v.tx - v.x) * dLerp;
+          v.y += (v.ty - v.y) * dLerp;
+          v.angle = lerpAngle(v.angle, v.ta, dLerp);
+          v.age += dt;
+        }
+
         for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
         for (let i = shockwaves.length - 1; i >= 0; i--) { const s = shockwaves[i]; s.life -= dt; s.r = s.maxR * (1 - Math.pow(s.life / s.maxLife, 2)); if (s.life <= 0) shockwaves.splice(i, 1); }
         for (let i = floatTexts.length - 1; i >= 0; i--) { const f = floatTexts[i]; f.y -= 34 * dt; f.life -= dt; if (f.life <= 0) floatTexts.splice(i, 1); }
 
-        const me = latestState && latestState.players.find(p => p.id === myId);
-        if (me) {
-          camera.x += (me.x - camera.x) * (1 - Math.exp(-8 * dt));
-          camera.y += (me.y - camera.y) * (1 - Math.exp(-8 * dt));
+        if (inGame && predLocal.ready) {
+          camera.x += (predLocal.x - camera.x) * (1 - Math.exp(-10 * dt));
+          camera.y += (predLocal.y - camera.y) * (1 - Math.exp(-10 * dt));
         }
 
         ctx.save(); ctx.clearRect(0, 0, width, height);
@@ -537,29 +668,52 @@
             ctx.save(); ctx.translate(e.x, e.y); ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#ecfdf5'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('EMP', 0, 0.5); ctx.restore();
           }
+          const spin = radarAngle * (latestState.empSlow ? 12 : 42);
           for (const d of latestState.drones) {
-            ctx.save(); ctx.translate(d.x, d.y);
+            const v = droneVisuals.get(d.id) || d;
+            ctx.save(); ctx.translate(v.x, v.y);
             if (d.armed) { ctx.strokeStyle = 'rgba(239,68,68,0.65)'; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(0, 0, d.blastRadius, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-            ctx.rotate(d.angle);
+            ctx.rotate(v.angle);
             const c = latestState.empSlow ? '#10b981' : (d.type === 'fast' ? '#f43f5e' : d.type === 'heavy' ? '#a855f7' : '#f97316');
             if (d.type === 'std') {
               ctx.strokeStyle = c; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(10, 10); ctx.moveTo(10, -10); ctx.lineTo(-10, 10); ctx.stroke();
+              const rotors = [[-10, -10], [10, -10], [-10, 10], [10, 10]];
+              for (let i = 0; i < 4; i++) {
+                const [rx, ry] = rotors[i], ba = spin + i * 1.1;
+                ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 4.2, ry - Math.sin(ba) * 4.2); ctx.lineTo(rx + Math.cos(ba) * 4.2, ry + Math.sin(ba) * 4.2); ctx.stroke();
+              }
               ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(-6.5, -4.5, 13, 9, 3); ctx.fill();
             } else if (d.type === 'fast') {
+              const flk = 3 + Math.sin(spin * 2) * 2;
+              ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-13 - flk, 0); ctx.lineTo(-8, 3); ctx.closePath(); ctx.fill();
               ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-9, -10); ctx.lineTo(-4, 0); ctx.lineTo(-9, 10); ctx.closePath(); ctx.fill();
             } else {
-              ctx.strokeStyle = c; ctx.lineWidth = 2.4; for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 19, Math.sin(a) * 19); ctx.stroke(); }
-              ctx.fillStyle = '#3b0764'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = d.armed ? '#ef4444' : c; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = c; ctx.lineWidth = 2.4;
+              for (let i = 0; i < 6; i++) {
+                const a = Math.PI / 3 * i, rx = Math.cos(a) * 19, ry = Math.sin(a) * 19;
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rx, ry); ctx.stroke();
+                const ba = -spin + i * 0.9;
+                ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(rx - Math.cos(ba) * 4.2, ry - Math.sin(ba) * 4.2); ctx.lineTo(rx + Math.cos(ba) * 4.2, ry + Math.sin(ba) * 4.2); ctx.stroke();
+                ctx.strokeStyle = c; ctx.lineWidth = 2.4;
+              }
+              ctx.fillStyle = '#3b0764'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = d.armed ? '#ef4444' : c; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
           }
           for (const p of latestState.players) {
             if (!p.alive) continue;
-            ctx.save(); ctx.translate(p.x, p.y);
-            if (p.id === myId) { ctx.strokeStyle = 'rgba(56,189,248,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke(); }
-            drawAgent(p.angle, p.id === myId ? '#38bdf8' : p.color, p.id === myId, p.invuln);
+            const isMe = p.id === myId;
+            const px = isMe && predLocal.ready ? predLocal.x : (playerVisuals.get(p.id)?.x ?? p.x);
+            const py = isMe && predLocal.ready ? predLocal.y : (playerVisuals.get(p.id)?.y ?? p.y);
+            const pa = isMe && predLocal.ready ? predLocal.angle : (playerVisuals.get(p.id)?.angle ?? p.angle);
+            ctx.save(); ctx.translate(px, py);
+            if (isMe) { ctx.strokeStyle = 'rgba(56,189,248,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke(); }
+            drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln);
             ctx.restore();
-            ctx.save(); ctx.font = '600 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = p.id === myId ? '#38bdf8' : 'rgba(226,232,240,0.85)'; ctx.fillText(p.name, p.x, p.y - 19); ctx.restore();
+            ctx.save(); ctx.font = '600 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)'; ctx.fillText(p.name, px, py - 19); ctx.restore();
           }
         }
         for (const p of particles) { ctx.save(); ctx.globalAlpha = p.life / p.maxLife; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
