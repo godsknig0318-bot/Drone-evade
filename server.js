@@ -466,7 +466,7 @@ setInterval(() => {
 }, 2500);
 
 // --- HTTP Routes ---
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
 app.get('/api/rankings', (_req, res) => res.json(getLeaderboards()));
 app.get('/api/channels', (_req, res) => res.json(getChannelCounts()));
 
