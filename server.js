@@ -37,6 +37,19 @@ function getKstPeriods() {
   return { dailyKey: `${y}-${m}-${d}`, weeklyKey: `${y}-W${wk}` };
 }
 
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
+const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+function getSupabaseHeaders(extra = {}) {
+  const headers = { apikey: SUPABASE_KEY, ...extra };
+  // New sb_secret_ / sb_publishable_ keys are opaque (not JWTs) and go on apikey only
+  if (!SUPABASE_KEY.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+  }
+  return headers;
+}
+
 let rankStore = { daily: {}, weekly: {} };
 try {
   if (fs.existsSync(RANK_FILE)) {
@@ -46,9 +59,63 @@ try {
   rankStore = { daily: {}, weekly: {} };
 }
 
+async function loadRanksFromSupabase() {
+  if (!USE_SUPABASE) return;
+  try {
+    const { dailyKey, weeklyKey } = getKstPeriods();
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave&period=in.(${encodeURIComponent(dailyKey)},${encodeURIComponent(weeklyKey)})&order=score.desc&limit=100`,
+      {
+        headers: getSupabaseHeaders()
+      }
+    );
+    if (!res.ok) {
+      console.error('Supabase load error:', res.status, await res.text());
+      return;
+    }
+    const rows = await res.json();
+    const next = { daily: {}, weekly: {} };
+    for (const r of rows) {
+      if (r.bucket !== 'daily' && r.bucket !== 'weekly') continue;
+      if (!next[r.bucket][r.period]) next[r.bucket][r.period] = [];
+      next[r.bucket][r.period].push({ name: r.name, score: Number(r.score) || 0, wave: Number(r.wave) || 1 });
+    }
+    for (const b of ['daily', 'weekly']) {
+      for (const k of Object.keys(next[b])) {
+        next[b][k].sort((a, z) => z.score - a.score);
+        next[b][k] = next[b][k].slice(0, 30);
+      }
+    }
+    rankStore = next;
+    io.emit('rankings', getLeaderboards());
+    console.log('Supabase 랭킹 로드 완료');
+  } catch (err) {
+    console.error('Supabase load failed:', err.message);
+  }
+}
+
+async function upsertRankToSupabase(bucket, period, name, score, wave) {
+  if (!USE_SUPABASE) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rankings?on_conflict=bucket,period,name`, {
+      method: 'POST',
+      headers: getSupabaseHeaders({
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      }),
+      body: JSON.stringify([{ bucket, period, name, score, wave, updated_at: new Date().toISOString() }])
+    });
+    if (!res.ok) {
+      console.error('Supabase upsert error:', res.status, await res.text());
+    }
+  } catch (err) {
+    console.error('Supabase upsert failed:', err.message);
+  }
+}
+
 let saveTimer = null;
 function scheduleSaveRanks() {
-  if (saveTimer) return;
+  if (USE_SUPABASE || saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
     try {
@@ -81,10 +148,12 @@ function recordScore(name, score, wave) {
         existing.score = finalScore;
         existing.wave = Math.max(existing.wave || 1, wave);
         changed = true;
+        upsertRankToSupabase(bucket, key, safeName, existing.score, existing.wave);
       }
     } else {
       list.push({ name: safeName, score: finalScore, wave });
       changed = true;
+      upsertRankToSupabase(bucket, key, safeName, finalScore, wave);
     }
     list.sort((a, b) => b.score - a.score);
     rankStore[bucket][key] = list.slice(0, 30);
@@ -621,5 +690,6 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`자폭드론 피하기 실시간 서버 실행 중: http://localhost:${PORT}`);
+  console.log(`자폭드론 피하기 실시간 서버 실행 중: http://localhost:${PORT} (DB: ${USE_SUPABASE ? 'Supabase' : 'Local JSON'})`);
+  loadRanksFromSupabase();
 });
