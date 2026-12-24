@@ -721,17 +721,23 @@ io.on('connection', (socket) => {
     p.iy = Math.max(-1, Math.min(1, Number(vec.y) || 0));
   });
 
-  socket.on('dash', () => {
+  socket.on('dash', (payload = {}) => {
     if (!currentChId) return;
     const ch = channels.get(currentChId);
     if (!ch) return;
     const p = ch.players.get(socket.id);
     if (!p || !p.alive || p.dashCooldown > 0) return;
-    if (Math.hypot(p.ix, p.iy) > 0.1) p.angle = Math.atan2(p.iy, p.ix);
+    if (Number.isFinite(payload.x) && Number.isFinite(payload.y) && Math.hypot(payload.x, payload.y) > 0.1) {
+      p.angle = Math.atan2(payload.y, payload.x);
+    } else if (Number.isFinite(payload.angle)) {
+      p.angle = payload.angle;
+    } else if (Math.hypot(p.ix, p.iy) > 0.1) {
+      p.angle = Math.atan2(p.iy, p.ix);
+    }
     p.dashTime = 0.17;
     p.invulnTime = Math.max(p.invulnTime, 0.25);
     p.dashCooldown = 2.0;
-    ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y });
+    ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y, angle: p.angle });
   });
 
   socket.on('setCosmetic', (payload = {}) => {

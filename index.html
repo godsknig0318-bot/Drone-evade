@@ -584,7 +584,7 @@
       // Smooth interpolation maps (eliminates 25Hz stutter!)
       const playerVisuals = new Map();
       const droneVisuals = new Map();
-      let predLocal = { x: WORLD_W / 2, y: WORLD_H / 2, vx: 0, vy: 0, angle: -Math.PI / 2, dashTime: 0, ready: false };
+      let predLocal = { x: WORLD_W / 2, y: WORLD_H / 2, vx: 0, vy: 0, angle: -Math.PI / 2, dashAngle: -Math.PI / 2, dashTime: 0, ready: false };
 
       const nickInput = document.getElementById('nick-input');
       const rankPanel = document.getElementById('rank-panel');
@@ -691,11 +691,11 @@
             if (!predLocal.ready || Math.hypot(predLocal.x - p.x, predLocal.y - p.y) > 160) {
               predLocal.x = p.x; predLocal.y = p.y; predLocal.angle = p.angle; predLocal.ready = true;
             } else {
-              // Gentle authoritative reconciliation to keep movement snappy with zero snap-back
-              predLocal.x += (p.x - predLocal.x) * 0.22;
-              predLocal.y += (p.y - predLocal.y) * 0.22;
+              // Lighter reconciliation during dash so the line stays perfectly straight
+              const pull = (p.dash || predLocal.dashTime > 0) ? 0.08 : 0.22;
+              predLocal.x += (p.x - predLocal.x) * pull;
+              predLocal.y += (p.y - predLocal.y) * pull;
             }
-            if (p.dash && predLocal.dashTime <= 0) predLocal.dashTime = 0.14;
           }
         }
         for (const id of playerVisuals.keys()) if (!activePIds.has(id)) playerVisuals.delete(id);
@@ -765,7 +765,11 @@
             if (ev.id === myId) { shakeMag = 9; shakeTime = 0.22; }
           } else if (ev.kind === 'dash' && ev.id === myId) {
             beep(520, 180, 0.13, 'triangle', 0.09);
-            predLocal.dashTime = 0.16;
+            if (Number.isFinite(ev.angle)) {
+              predLocal.dashAngle = ev.angle;
+              predLocal.angle = ev.angle;
+            }
+            predLocal.dashTime = 0.17;
           } else if (ev.kind === 'playerDead' && ev.id === myId) {
             beep(250, 65, 0.5, 'sawtooth', 0.12);
             inGame = false;
@@ -855,7 +859,7 @@
         sendInputNow();
         if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && inGame) {
           ensureAudio();
-          socket.emit('dash');
+          triggerDash();
         }
       });
       window.addEventListener('keyup', (e) => { keys.delete(e.code); sendInputNow(); });
@@ -877,7 +881,20 @@
       const endP = (e) => { if (e.pointerId === pId) { pActive = false; jVec = { x: 0, y: 0 }; sendInputNow(true); } };
       window.addEventListener('pointerup', endP);
       window.addEventListener('pointercancel', endP);
-      document.getElementById('dash-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); if (inGame) socket.emit('dash'); });
+      function triggerDash() {
+        if (!inGame || !predLocal.ready) return;
+        const inp = getCurrentInput();
+        if (Math.hypot(inp.x, inp.y) > 0.1) {
+          const ang = Math.atan2(inp.y, inp.x);
+          predLocal.dashAngle = ang;
+          predLocal.angle = ang;
+        } else {
+          predLocal.dashAngle = predLocal.angle;
+        }
+        sendInputNow(true);
+        socket.emit('dash', { x: inp.x, y: inp.y, angle: predLocal.dashAngle });
+      }
+      document.getElementById('dash-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); triggerDash(); });
 
       setInterval(() => sendInputNow(true), 60);
 
@@ -984,8 +1001,11 @@
           const inp = getCurrentInput();
           if (predLocal.dashTime > 0) {
             predLocal.dashTime -= dt;
-            predLocal.x += Math.cos(predLocal.angle) * 740 * dt;
-            predLocal.y += Math.sin(predLocal.angle) * 740 * dt;
+            const dashSpd = mySpeedBoost > 0 ? 860 : 760;
+            predLocal.vx = Math.cos(predLocal.dashAngle) * dashSpd;
+            predLocal.vy = Math.sin(predLocal.dashAngle) * dashSpd;
+            predLocal.x += predLocal.vx * dt;
+            predLocal.y += predLocal.vy * dt;
           } else {
             const baseSpd = mySpeedBoost > 0 ? 295 * 1.38 : 295;
             const tvx = inp.x * baseSpd, tvy = inp.y * baseSpd;
