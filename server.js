@@ -315,11 +315,11 @@ function spawnDroneInChannel(ch, typeOverride = null) {
     else type = 'std';
   }
 
-  const speedScale = (1 + Math.min(0.85, (ch.wave - 1) * 0.085)) * ch.speedMult;
+  const speedScale = (1 + Math.min(0.72, (ch.wave - 1) * 0.065)) * ch.speedMult;
   const defs = {
-    std:   { radius: 12, speed: 188 * speedScale, turnRate: 3.65, armDist: 82, fuseTime: 0.45, blastRadius: 72, scoreVal: 120 },
-    fast:  { radius: 9,  speed: 292 * speedScale, turnRate: 2.15, armDist: 62, fuseTime: 0.30, blastRadius: 54, scoreVal: 180 },
-    heavy: { radius: 17, speed: 134 * speedScale, turnRate: 2.40, armDist: 108, fuseTime: 0.70, blastRadius: 98, scoreVal: 260 }
+    std:   { radius: 12, speed: 168 * speedScale, turnRate: 3.35, armDist: 82, fuseTime: 0.52, blastRadius: 72, scoreVal: 120 },
+    fast:  { radius: 9,  speed: 256 * speedScale, turnRate: 1.98, armDist: 62, fuseTime: 0.38, blastRadius: 54, scoreVal: 180 },
+    heavy: { radius: 17, speed: 122 * speedScale, turnRate: 2.25, armDist: 108, fuseTime: 0.82, blastRadius: 98, scoreVal: 260 }
   };
   const d = defs[type];
   ch.drones.push({
@@ -501,8 +501,8 @@ function stepChannel(ch) {
 
   // Drone spawning scales smoothly with wave & online players
   ch.spawnTimer -= DT;
-  const maxDrones = Math.min(38, 7 + ch.wave * 3 + alivePlayers.length * 2);
-  const spawnInterval = Math.max(0.28, 1.32 - (ch.wave - 1) * 0.12 - Math.min(0.25, alivePlayers.length * 0.04));
+  const maxDrones = Math.min(32, 6 + ch.wave * 2 + alivePlayers.length * 2);
+  const spawnInterval = Math.max(0.40, 1.55 - (ch.wave - 1) * 0.10 - Math.min(0.25, alivePlayers.length * 0.04));
   if (ch.spawnTimer <= 0 && ch.drones.length < maxDrones) {
     spawnDroneInChannel(ch);
     if (ch.wave >= 2 && Math.random() < 0.4 && ch.drones.length < maxDrones) {
@@ -523,7 +523,7 @@ function stepChannel(ch) {
       y: 110 + Math.random() * (WORLD_H - 220),
       life: 20
     });
-    ch.itemSpawnTimer = 9 + Math.random() * 4;
+    ch.itemSpawnTimer = 7 + Math.random() * 3.5;
   }
 
   for (let i = ch.items.length - 1; i >= 0; i--) {
@@ -810,7 +810,7 @@ io.on('connection', (socket) => {
     }
     p.dashTime = 0.17;
     p.invulnTime = Math.max(p.invulnTime, 0.25);
-    p.dashCooldown = 2.0;
+    p.dashCooldown = 1.75;
     ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y, angle: p.angle });
   });
 
