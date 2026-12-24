@@ -219,6 +219,7 @@
         <div class="hud-pill"><span class="hud-label">WAVE</span><span class="hud-value" id="hud-wave">1</span></div>
       </div>
       <div class="hud-actions">
+        <button class="icon-btn" id="btn-fs" aria-label="전체화면" title="전체화면">⛶</button>
         <button class="icon-btn" id="btn-mute" aria-label="음소거">🔊</button>
       </div>
     </div>
@@ -936,6 +937,33 @@
         document.getElementById('rank-widget').style.display = 'none';
       });
       document.getElementById('btn-mute').addEventListener('click', () => { ensureAudio(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; });
+      const btnFs = document.getElementById('btn-fs');
+      const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+      if (!fsSupported && btnFs) btnFs.style.display = 'none';
+      function syncFsBtn() {
+        if (!btnFs) return;
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        btnFs.textContent = isFs ? '🗗' : '⛶';
+        btnFs.setAttribute('aria-label', isFs ? '전체화면 종료' : '전체화면');
+        setTimeout(resize, 80);
+      }
+      if (btnFs) {
+        btnFs.addEventListener('click', () => {
+          const doc = document, el = document.documentElement;
+          const isFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+          try {
+            if (isFs) {
+              if (doc.exitFullscreen) doc.exitFullscreen();
+              else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+            } else {
+              if (el.requestFullscreen) el.requestFullscreen();
+              else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            }
+          } catch {}
+        });
+      }
+      document.addEventListener('fullscreenchange', syncFsBtn);
+      document.addEventListener('webkitfullscreenchange', syncFsBtn);
       document.getElementById('rank-toggle').addEventListener('click', () => {
         rankPanel.classList.toggle('collapsed');
         if (!rankPanel.classList.contains('collapsed')) renderSideRank(true);
