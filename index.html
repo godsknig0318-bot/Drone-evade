@@ -116,12 +116,12 @@
     #control-hint { font-size: 12px; color: rgba(148,163,184,0.78); background: rgba(7,11,18,0.62); padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.12); }
     #dash-btn {
       pointer-events: auto; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--cyan); background: rgba(14,165,233,0.16);
-      color: #f0f9ff; font-weight: 700; font-size: 12px; cursor: pointer; backdrop-filter: blur(8px); overflow: hidden;
+      width: clamp(78px, 21vmin, 118px); height: clamp(78px, 21vmin, 118px); border-radius: 50%; border: 2.5px solid var(--cyan); background: rgba(14,165,233,0.2);
+      color: #f0f9ff; font-weight: 800; font-size: clamp(13px, 3.4vmin, 18px); cursor: pointer; backdrop-filter: blur(8px); overflow: hidden;
     }
     #dash-btn.cooling { border-color: rgba(148,163,184,0.35); background: rgba(15,23,42,0.55); color: var(--muted); }
     #dash-cooldown-bar { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(56,189,248,0.28); height: 0%; pointer-events: none; }
-    .key-badge { font-size: 9px; opacity: 0.75; margin-top: 2px; }
+    .key-badge { font-size: clamp(9px, 2.2vmin, 12px); opacity: 0.78; margin-top: 2px; }
 
     .overlay {
       position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -180,21 +180,19 @@
     .over-reward { margin: 8px 0 12px; padding: 9px 11px; border-radius: 10px; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.32); font-size: 12px; color: #fde68a; text-align: left; }
     .over-unlocks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
     #chat-widget { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 16; display: none; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
-    #chat-toggle { position: relative; pointer-events: auto; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.38); background: rgba(15,23,42,0.48); color: #e2e8f0; font-size: 11.5px; font-weight: 800; cursor: pointer; backdrop-filter: blur(4px); }
+    #chat-toggle { position: relative; pointer-events: auto; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.42); background: rgba(15,23,42,0.48); color: #e2e8f0; font-size: 11.5px; font-weight: 800; cursor: pointer; backdrop-filter: blur(4px); }
     #chat-unread { display: none; position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 9.5px; font-weight: 800; line-height: 15px; text-align: center; }
-    #chat-panel { width: min(230px, 46vw); background: rgba(15,23,42,0.36); border: 1px solid rgba(148,163,184,0.22); border-radius: 10px; padding: 6px; backdrop-filter: blur(3px); display: flex; flex-direction: column; gap: 5px; pointer-events: none; transition: background 0.15s ease; }
-    #chat-panel:focus-within { background: rgba(15,23,42,0.72); border-color: rgba(56,189,248,0.45); }
-    #chat-panel.collapsed { display: none; }
-    #chat-list { max-height: 112px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.3; text-align: left; pointer-events: none; }
-    .chat-row { word-break: break-word; padding: 1px 4px; border-radius: 5px; background: rgba(15,23,42,0.28); color: #f8fafc; text-shadow: 0 1px 2px rgba(0,0,0,0.85); }
-    .chat-form { display: flex; gap: 4px; pointer-events: auto; }
-    #chat-input { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.28); background: rgba(2,6,23,0.45); color: #f8fafc; font-size: 11.5px; outline: none; }
-    #chat-input:focus { background: rgba(2,6,23,0.82); border-color: rgba(56,189,248,0.6); }
-    #chat-send { padding: 5px 8px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.45); background: rgba(56,189,248,0.2); color: #e0f2fe; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    #chat-panel { width: min(240px, 50vw); background: transparent; border: none; padding: 0; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+    #chat-list { max-height: 120px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; line-height: 1.32; text-align: left; pointer-events: none; }
+    .chat-row { width: fit-content; max-width: 100%; word-break: break-word; padding: 3px 7px; border-radius: 7px; background: rgba(15,23,42,0.42); border: 1px solid rgba(148,163,184,0.16); color: #f8fafc; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
+    .chat-form { display: none; gap: 4px; pointer-events: auto; width: 100%; padding: 5px; border-radius: 9px; background: rgba(15,23,42,0.82); border: 1px solid rgba(56,189,248,0.48); backdrop-filter: blur(8px); }
+    #chat-panel.typing .chat-form { display: flex; }
+    #chat-input { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.3); background: rgba(2,6,23,0.75); color: #f8fafc; font-size: 11.5px; outline: none; }
+    #chat-send { padding: 5px 9px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.55); background: rgba(56,189,248,0.24); color: #e0f2fe; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
     @media (orientation: landscape) and (max-height: 540px) {
-      #chat-widget { left: max(12px, env(safe-area-inset-left)); bottom: max(104px, calc(env(safe-area-inset-bottom) + 98px)); }
-      #chat-panel { width: min(215px, 34vw); }
-      #chat-list { max-height: 84px; }
+      #chat-widget { left: max(12px, env(safe-area-inset-left)); bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 21vmin, 118px) + 18px); }
+      #chat-panel { width: min(230px, 38vw); }
+      #chat-list { max-height: 92px; }
     }
     .primary-btn { width: 100%; padding: 13px 18px; border: none; border-radius: 12px; background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
     .home-rank-btn { padding: 0 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.42); background: rgba(251,191,36,0.12); color: #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -736,10 +734,10 @@
         row.appendChild(nSpan);
         row.appendChild(txt);
         chatList.appendChild(row);
-        while (chatList.children.length > 30) chatList.removeChild(chatList.firstChild);
+        while (chatList.children.length > 5) chatList.removeChild(chatList.firstChild);
         chatList.scrollTop = chatList.scrollHeight;
-        if (!isHistory && chatPanel.classList.contains('collapsed')) {
-          chatUnread += 1;
+        if (!isHistory) {
+          chatUnread = 0;
           updateChatUnread();
         }
       }
@@ -760,7 +758,7 @@
         document.getElementById('overlay-gameover').classList.add('hidden');
         document.getElementById('rank-widget').style.display = 'flex';
         document.getElementById('chat-widget').style.display = 'flex';
-        document.getElementById('chat-panel').classList.remove('collapsed');
+        document.getElementById('chat-panel').classList.remove('typing');
         chatUnread = 0; updateChatUnread();
         rankPanel.classList.add('collapsed');
       });
@@ -1050,20 +1048,22 @@
       document.addEventListener('webkitfullscreenchange', syncFsBtn);
       document.getElementById('chat-toggle').addEventListener('click', (e) => {
         e.stopPropagation();
-        chatPanel.classList.toggle('collapsed');
-        if (!chatPanel.classList.contains('collapsed')) {
+        chatPanel.classList.toggle('typing');
+        if (chatPanel.classList.contains('typing')) {
           chatUnread = 0;
           updateChatUnread();
-          chatList.scrollTop = chatList.scrollHeight;
+          setTimeout(() => chatInput.focus(), 20);
+        } else {
+          chatInput.blur();
         }
       });
       document.getElementById('chat-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const text = (chatInput.value || '').trim();
-        if (!text) return;
-        socket.emit('chat', { text });
+        if (text) socket.emit('chat', { text });
         chatInput.value = '';
         chatInput.blur();
+        chatPanel.classList.remove('typing');
       });
       document.getElementById('chat-panel').addEventListener('pointerdown', (e) => e.stopPropagation());
       document.getElementById('rank-toggle').addEventListener('click', () => {
