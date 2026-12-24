@@ -22,6 +22,20 @@ const CHANNEL_PRESETS = {
 
 const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
 
+const VALID_SKINS = new Set(['default', 'arctic', 'desert', 'cyber', 'crimson', 'gold']);
+const VALID_TRAILS = new Set(['standard', 'cyan', 'emerald', 'amber', 'violet', 'glitch']);
+const VALID_TITLE_IDS = new Set([
+  'rookie', 'first_surv', 'dodge_instinct',
+  'drone_hunter', 'blast_architect', 'chain_master', 'boom_mania', 'chain_god', 'hexa_killer',
+  'steel_nerve', 'veteran', 'immortal', 'wave_breaker', 'score_maker', 'overkill_ace',
+  'emp_master', 'time_stopper', 'iron_wall', 'invincible_shield', 'speed_freak', 'nearmiss_pro',
+  'brave_heart', 'overload_lord', 'shadow_agent', 'neon_collector', 'gold_guardian',
+  'top_ten', 'podium_hunter', 'weekly_champ', 'legend_pilot'
+]);
+const sanitizeSkin = (v) => (VALID_SKINS.has(v) ? v : 'default');
+const sanitizeTrail = (v) => (VALID_TRAILS.has(v) ? v : 'standard');
+const sanitizeTitle = (v) => (VALID_TITLE_IDS.has(v) ? v : 'rookie');
+
 // --- KST Daily & Weekly Leaderboard Storage ---
 const DATA_DIR = path.join(__dirname, 'data');
 const RANK_FILE = path.join(DATA_DIR, 'rankings.json');
@@ -234,7 +248,7 @@ function spawnDroneInChannel(ch, typeOverride = null) {
   const defs = {
     std:   { radius: 12, speed: 188 * speedScale, turnRate: 3.65, armDist: 82, fuseTime: 0.45, blastRadius: 72, scoreVal: 120 },
     fast:  { radius: 9,  speed: 292 * speedScale, turnRate: 2.15, armDist: 62, fuseTime: 0.30, blastRadius: 54, scoreVal: 180 },
-    heavy: { radius: 17, speed: 134 * speedScale, turnRate: 2.40, armDist: 108, fuseTime: 0.70, blastRadius: 116, scoreVal: 260 }
+    heavy: { radius: 17, speed: 134 * speedScale, turnRate: 2.40, armDist: 108, fuseTime: 0.70, blastRadius: 98, scoreVal: 260 }
   };
   const d = defs[type];
   ch.drones.push({
@@ -260,9 +274,11 @@ function spawnDroneInChannel(ch, typeOverride = null) {
   });
 }
 
-function detonateDrone(ch, drone, byChain = false, creditPlayer = null) {
+function detonateDrone(ch, drone, byChain = false, creditPlayer = null, depth = 0, chainTracker = null) {
   if (drone.dead) return;
   drone.dead = true;
+  const tracker = chainTracker || { count: 0, counted3: false };
+  tracker.count += 1;
   ch.events.push({
     kind: 'explode',
     x: drone.x,
@@ -274,11 +290,16 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null) {
 
   if (creditPlayer && creditPlayer.alive) {
     creditPlayer.kills += 1;
-    const pts = drone.scoreVal * creditPlayer.combo * (byChain ? 1.5 : 1) * ch.scoreMult;
+    if (drone.type === 'heavy') creditPlayer.heavyKills = (creditPlayer.heavyKills || 0) + 1;
+    if (tracker.count >= 3 && !tracker.counted3) {
+      tracker.counted3 = true;
+      creditPlayer.chains3 = (creditPlayer.chains3 || 0) + 1;
+    }
+    const pts = drone.scoreVal * creditPlayer.combo * (byChain ? 1.25 : 1) * ch.scoreMult;
     creditPlayer.score += pts;
     if (byChain) {
-      creditPlayer.combo = Math.min(5, creditPlayer.combo + 1);
-      creditPlayer.comboTimer = 4.0;
+      creditPlayer.combo = Math.min(4, creditPlayer.combo + 1);
+      creditPlayer.comboTimer = 3.0;
     }
   }
 
@@ -290,10 +311,13 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null) {
     }
   }
 
-  for (const other of ch.drones) {
-    if (other.dead || other === drone) continue;
-    if (Math.hypot(other.x - drone.x, other.y - drone.y) < drone.blastRadius * 0.92 + other.radius) {
-      detonateDrone(ch, other, true, creditPlayer);
+  if (depth < 3) {
+    const chainRange = drone.blastRadius * 0.70;
+    for (const other of ch.drones) {
+      if (other.dead || other === drone) continue;
+      if (Math.hypot(other.x - drone.x, other.y - drone.y) < chainRange) {
+        detonateDrone(ch, other, true, creditPlayer, depth + 1, tracker);
+      }
     }
   }
 }
@@ -302,6 +326,7 @@ function damagePlayer(ch, p) {
   if (!p.alive || p.invulnTime > 0) return;
   if (p.shield > 0) {
     p.shield -= 1;
+    p.shieldBlocks = (p.shieldBlocks || 0) + 1;
     p.invulnTime = 1.25;
     ch.events.push({ kind: 'shieldBreak', id: p.id, x: p.x, y: p.y });
     for (const d of ch.drones) {
@@ -320,8 +345,32 @@ function damagePlayer(ch, p) {
 function killPlayer(ch, p) {
   if (!p.alive) return;
   p.alive = false;
-  ch.events.push({ kind: 'playerDead', id: p.id, name: p.name, x: p.x, y: p.y, score: Math.floor(p.score), wave: p.wave, kills: p.kills, time: p.elapsed });
   recordScore(p.name, p.score, p.wave);
+  const lb = getLeaderboards();
+  const safeName = String(p.name || '조종사').trim().slice(0, 10) || '조종사';
+  const dIdx = lb.daily.findIndex(e => e.name === safeName);
+  const wIdx = lb.weekly.findIndex(e => e.name === safeName);
+  ch.events.push({
+    kind: 'playerDead',
+    id: p.id,
+    name: p.name,
+    channelId: ch.id,
+    x: p.x,
+    y: p.y,
+    score: Math.floor(p.score),
+    wave: p.wave,
+    kills: p.kills,
+    heavyKills: p.heavyKills || 0,
+    chains3: p.chains3 || 0,
+    itemsPicked: p.itemsPicked || 0,
+    empPicked: p.empPicked || 0,
+    shieldBlocks: p.shieldBlocks || 0,
+    speedPicked: p.speedPicked || 0,
+    nearMisses: p.nearMisses || 0,
+    dailyRank: dIdx >= 0 ? dIdx + 1 : 0,
+    weeklyRank: wIdx >= 0 ? wIdx + 1 : 0,
+    time: p.elapsed
+  });
 }
 
 function stepChannel(ch) {
@@ -412,7 +461,9 @@ function stepChannel(ch) {
     let picked = false;
     for (const p of alivePlayers) {
       if (Math.hypot(p.x - it.x, p.y - it.y) < 32) {
+        p.itemsPicked = (p.itemsPicked || 0) + 1;
         if (it.kind === 'emp') {
+          p.empPicked = (p.empPicked || 0) + 1;
           ch.empSlowTimer = 3.2;
           p.score += 150 * p.combo * ch.scoreMult;
           ch.events.push({ kind: 'emp', x: it.x, y: it.y, name: p.name });
@@ -425,6 +476,7 @@ function stepChannel(ch) {
             ch.events.push({ kind: 'pickup', item: 'shieldBonus', id: p.id, x: it.x, y: it.y, name: p.name });
           }
         } else if (it.kind === 'speed') {
+          p.speedPicked = (p.speedPicked || 0) + 1;
           p.speedBoostTimer = 4.5;
           p.score += 100 * p.combo * ch.scoreMult;
           ch.events.push({ kind: 'pickup', item: 'speed', id: p.id, x: it.x, y: it.y, name: p.name });
@@ -478,8 +530,9 @@ function stepChannel(ch) {
       const distP = Math.hypot(p.x - d.x, p.y - d.y);
       if (!d.nearMissedBy.has(p.id) && distP < d.radius + 36 && distP > d.radius + 11) {
         d.nearMissedBy.add(p.id);
-        p.combo = Math.min(5, p.combo + 1);
-        p.comboTimer = 4.0;
+        p.nearMisses = (p.nearMisses || 0) + 1;
+        p.combo = Math.min(4, p.combo + 1);
+        p.comboTimer = 3.0;
         const bonus = Math.floor(80 * p.combo * ch.scoreMult);
         p.score += bonus;
         p.dashCooldown = Math.max(0, p.dashCooldown - 0.35);
@@ -536,6 +589,9 @@ setInterval(() => {
         id: p.id,
         name: p.name,
         color: p.color,
+        skin: p.skin || 'default',
+        trail: p.trail || 'standard',
+        title: p.title || 'rookie',
         x: Math.round(p.x),
         y: Math.round(p.y),
         angle: Number(p.angle.toFixed(2)),
@@ -614,6 +670,9 @@ io.on('connection', (socket) => {
       id: socket.id,
       name: safeName,
       color,
+      skin: sanitizeSkin(payload.skin),
+      trail: sanitizeTrail(payload.trail),
+      title: sanitizeTitle(payload.title),
       x,
       y,
       vx: 0,
@@ -632,6 +691,13 @@ io.on('connection', (socket) => {
       comboTimer: 0,
       wave: 1,
       kills: 0,
+      heavyKills: 0,
+      chains3: 0,
+      itemsPicked: 0,
+      empPicked: 0,
+      shieldBlocks: 0,
+      speedPicked: 0,
+      nearMisses: 0,
       elapsed: 0
     });
 
@@ -666,6 +732,17 @@ io.on('connection', (socket) => {
     p.invulnTime = Math.max(p.invulnTime, 0.25);
     p.dashCooldown = 2.0;
     ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y });
+  });
+
+  socket.on('setCosmetic', (payload = {}) => {
+    if (!currentChId) return;
+    const ch = channels.get(currentChId);
+    if (!ch) return;
+    const p = ch.players.get(socket.id);
+    if (!p) return;
+    if (payload.skin) p.skin = sanitizeSkin(payload.skin);
+    if (payload.trail) p.trail = sanitizeTrail(payload.trail);
+    if (payload.title) p.title = sanitizeTitle(payload.title);
   });
 
   socket.on('leave', () => {

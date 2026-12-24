@@ -154,7 +154,31 @@
     .ch-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
     .ch-dot.hard { background: var(--red); }
     .home-best-line { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); background: rgba(15,23,42,0.55); border: 1px solid rgba(148,163,184,0.14); border-radius: 9px; padding: 6px 10px; margin-bottom: 12px; }
-    .home-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .home-actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+    .home-scrap-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding: 7px 11px; border-radius: 10px; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.28); font-size: 12px; color: #fde68a; }
+    .home-scrap-bar strong { font-variant-numeric: tabular-nums; }
+    .locker-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .locker-tab { padding: 8px 6px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.24); background: rgba(15,23,42,0.72); color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .locker-tab.active { background: rgba(56,189,248,0.18); border-color: rgba(56,189,248,0.58); color: #f8fafc; }
+    .locker-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 2px; margin-bottom: 12px; text-align: left; }
+    .locker-grid.titles-col { grid-template-columns: 1fr; }
+    .cos-card { padding: 9px 10px; border-radius: 11px; background: rgba(15,23,42,0.78); border: 1px solid rgba(148,163,184,0.2); display: flex; flex-direction: column; gap: 5px; }
+    .cos-card.equipped { border-color: rgba(56,189,248,0.85); box-shadow: 0 0 0 1px rgba(56,189,248,0.25) inset; }
+    .cos-card.locked { opacity: 0.78; }
+    .cos-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .cos-name { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+    .cos-desc { font-size: 10.5px; color: #94a3b8; line-height: 1.3; }
+    .cos-swatch { width: 16px; height: 16px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.45); flex-shrink: 0; }
+    .cos-prog { height: 4px; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
+    .cos-prog-fill { height: 100%; background: #38bdf8; }
+    .cos-btn { margin-top: 2px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3); background: rgba(30,41,59,0.9); color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .cos-btn.buy { background: rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.55); color: #fde68a; }
+    .cos-btn.eq { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.55); color: #7dd3fc; }
+    .cos-btn.on { background: rgba(16,185,129,0.2); border-color: rgba(16,185,129,0.55); color: #6ee7b7; cursor: default; }
+    .cos-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .title-badge-chip { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid currentColor; background: rgba(2,6,23,0.65); }
+    .over-reward { margin: 8px 0 12px; padding: 9px 11px; border-radius: 10px; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.32); font-size: 12px; color: #fde68a; text-align: left; }
+    .over-unlocks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
     .primary-btn { width: 100%; padding: 13px 18px; border: none; border-radius: 12px; background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
     .home-rank-btn { padding: 0 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.42); background: rgba(251,191,36,0.12); color: #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .secondary-btn { width: 100%; margin-top: 8px; padding: 11px 16px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,42,0.72); color: #e2e8f0; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -263,8 +287,14 @@
           <span>이번 주 1위: <strong style="color:#38bdf8;" id="home-weekly-top">-</strong></span>
         </div>
 
+        <div class="home-scrap-bar">
+          <span>내 스크랩: <strong id="home-scrap">0</strong> ⚙</span>
+          <span id="home-title-preview" class="title-badge-chip" style="color:#94a3b8;">[신입 요원]</span>
+        </div>
+
         <div class="home-actions">
           <button class="primary-btn" id="btn-start">채널 합류 · 시작</button>
+          <button type="button" class="home-rank-btn" id="btn-home-locker">🎨 장비</button>
           <button type="button" class="home-rank-btn" id="btn-home-rank">🏆 랭킹</button>
         </div>
       </div>
@@ -283,10 +313,28 @@
       </div>
     </div>
 
+    <div class="overlay hidden" id="overlay-locker">
+      <div class="card" style="max-width:440px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <h1 style="margin:0;font-size:20px;">장비 · 상점</h1>
+          <span style="font-size:12.5px;font-weight:800;color:#fde68a;">⚙ <span id="locker-scrap">0</span></span>
+        </div>
+        <p class="subtitle" style="margin-bottom:10px;">능력치 변화 없는 꾸미기 전용 · 실시간 채널에 그대로 표시</p>
+        <div class="locker-tabs">
+          <button type="button" class="locker-tab active" data-ltab="skins">스킨 (6)</button>
+          <button type="button" class="locker-tab" data-ltab="trails">잔상 (6)</button>
+          <button type="button" class="locker-tab" data-ltab="titles">칭호 (30)</button>
+        </div>
+        <div class="locker-grid" id="locker-grid"></div>
+        <button type="button" class="secondary-btn" id="btn-close-locker">닫기</button>
+      </div>
+    </div>
+
     <div class="overlay hidden" id="overlay-gameover">
       <div class="card">
         <h1>격추되었습니다</h1>
         <div class="retry-goal" id="retry-goal" style="display:none;"></div>
+        <div class="over-reward" id="over-reward" style="display:none;"></div>
         <div class="stats-grid">
           <div class="stat-box"><div class="label">생존 시간</div><div class="val" style="color:#38bdf8;" id="stat-time">00:00.0</div></div>
           <div class="stat-box"><div class="label">최종 점수</div><div class="val" id="stat-score">0</div></div>
@@ -306,6 +354,189 @@
       const ctx = canvas.getContext('2d');
       let width = window.innerWidth, height = window.innerHeight, viewScale = 1;
       const camera = { x: WORLD_W / 2, y: WORLD_H / 2 };
+
+      // --- Cosmetics: 6 Skins, 6 Trails, 30 Titles ---
+      const SKINS = [
+        { id: 'default', name: '기본 요원', desc: '채널 컬러 + 시안 바이저', cost: 0, body: '#1e293b', bodyR: '#273244', helmet: '#334155', pack: '#0f172a', visor: null, stroke: null },
+        { id: 'arctic', name: '아크틱 화이트', desc: '화이트 갑옷 + 아이스 블루', cost: 250, body: '#e2e8f0', bodyR: '#cbd5e1', helmet: '#f8fafc', pack: '#64748b', visor: '#38bdf8', stroke: '#bae6fd' },
+        { id: 'desert', name: '데저트 탄', desc: '사막 전술복 + 앰버 바이저', cost: 500, body: '#a18867', bodyR: '#8f7758', helmet: '#b59c7b', pack: '#574835', visor: '#f59e0b', stroke: '#fde68a' },
+        { id: 'cyber', name: '네온 사이버', desc: '블랙 아머 + 핫핑크 발광', cost: 1200, body: '#0f172a', bodyR: '#1e1b4b', helmet: '#1e293b', pack: '#020617', visor: '#ec4899', stroke: '#22d3ee' },
+        { id: 'crimson', name: '크림슨 블랙옵스', desc: '무광 다크 + 적외선 바이저', cost: 2000, body: '#27272a', bodyR: '#18181b', helmet: '#3f3f46', pack: '#09090b', visor: '#ef4444', stroke: '#f87171' },
+        { id: 'gold', name: '골드 에이스', desc: '블랙 & 골드 메탈릭 헬멧', cost: 5000, body: '#1c1917', bodyR: '#292524', helmet: '#f59e0b', pack: '#78350f', visor: '#fef08a', stroke: '#fbbf24' }
+      ];
+      const SKIN_MAP = Object.fromEntries(SKINS.map(s => [s.id, s]));
+
+      const TRAILS = [
+        { id: 'standard', name: '스탠다드', desc: '기본 흰/하늘 잔상', cost: 0, colors: ['#e0f2fe', '#38bdf8'] },
+        { id: 'cyan', name: '일렉트릭 시안', desc: '파란 전기 스파크 궤적', cost: 300, colors: ['#22d3ee', '#0284c7', '#e0f2fe'] },
+        { id: 'emerald', name: '에메랄드 EMP', desc: '초록 디지털 파동 잔상', cost: 700, colors: ['#10b981', '#6ee7b7'] },
+        { id: 'amber', name: '앰버 플레임', desc: '주황~노랑 불꽃 불티', cost: 1500, colors: ['#f97316', '#fbbf24', '#ef4444'] },
+        { id: 'violet', name: '고스트 바이올렛', desc: '보라 네온 실루엣 겹침', cost: 2500, colors: ['#a855f7', '#e879f9', '#7e22ce'] },
+        { id: 'glitch', name: '글리치 레인보우', desc: 'RGB 네온 분리 잔상', cost: 6000, colors: ['#f43f5e', '#22d3ee', '#facc15', '#a855f7'] }
+      ];
+      const TRAIL_MAP = Object.fromEntries(TRAILS.map(t => [t.id, t]));
+
+      const TITLES = [
+        { id: 'rookie', name: '[신입 요원]', color: '#94a3b8', glow: false, desc: '기본 지급' },
+        { id: 'first_surv', name: '[첫 생존]', color: '#f8fafc', glow: false, desc: '누적 10판 플레이', stat: 'games', target: 10 },
+        { id: 'dodge_instinct', name: '[회피 본능]', color: '#7dd3fc', glow: false, desc: '1,000 스크랩', cost: 1000 },
+
+        { id: 'drone_hunter', name: '[드론 헌터]', color: '#fb923c', glow: false, desc: '누적 유폭 150회', stat: 'totalKills', target: 150 },
+        { id: 'blast_architect', name: '[유폭 설계자]', color: '#f97316', glow: false, desc: '누적 유폭 500회', stat: 'totalKills', target: 500 },
+        { id: 'chain_master', name: '[연쇄 지배자]', color: '#ef4444', glow: false, desc: '누적 유폭 1,500회', stat: 'totalKills', target: 1500 },
+        { id: 'boom_mania', name: '[폭발 마니아]', color: '#fb7185', glow: false, desc: '3연쇄 폭발 누적 10회', stat: 'chains3', target: 10 },
+        { id: 'chain_god', name: '[연쇄의 신]', color: '#f43f5e', glow: true, desc: '3연쇄 폭발 누적 50회', stat: 'chains3', target: 50 },
+        { id: 'hexa_killer', name: '[헥사 킬러]', color: '#c084fc', glow: false, desc: '중형 헥사 누적 100회 유폭', stat: 'heavyKills', target: 100 },
+
+        { id: 'steel_nerve', name: '[강철 신경]', color: '#38bdf8', glow: false, desc: '단일 판 90초 생존', stat: 'bestTime', target: 90 },
+        { id: 'veteran', name: '[백전노장]', color: '#eab308', glow: false, desc: '누적 100판 플레이', stat: 'games', target: 100 },
+        { id: 'immortal', name: '[불사신]', color: '#e2e8f0', glow: true, desc: '단일 판 180초 생존', stat: 'bestTime', target: 180 },
+        { id: 'wave_breaker', name: '[웨이브 브레이커]', color: '#818cf8', glow: false, desc: '한 판에 웨이브 10 도달', stat: 'bestWave', target: 10 },
+        { id: 'score_maker', name: '[스코어 메이커]', color: '#60a5fa', glow: false, desc: '일반 채널 20,000점 돌파', stat: 'bestNormalScore', target: 20000 },
+        { id: 'overkill_ace', name: '[오버킬 에이스]', color: '#fbbf24', glow: true, desc: '일반 채널 40,000점 돌파', stat: 'bestNormalScore', target: 40000 },
+
+        { id: 'emp_master', name: '[EMP 장인]', color: '#34d399', glow: false, desc: '아이템 누적 100개 획득', stat: 'totalItems', target: 100 },
+        { id: 'time_stopper', name: '[시간 정지자]', color: '#6ee7b7', glow: true, desc: 'EMP 누적 60개 획득', stat: 'empPicked', target: 60 },
+        { id: 'iron_wall', name: '[철벽 요원]', color: '#22d3ee', glow: false, desc: '보호막 방어 누적 40회', stat: 'shieldBlocks', target: 40 },
+        { id: 'invincible_shield', name: '[무적 방패]', color: '#67e8f9', glow: true, desc: '보호막 방어 누적 120회', stat: 'shieldBlocks', target: 120 },
+        { id: 'speed_freak', name: '[질주 본능]', color: '#facc15', glow: false, desc: '스피드 부스터 누적 60개 획득', stat: 'speedPicked', target: 60 },
+        { id: 'nearmiss_pro', name: '[아슬아슬 장인]', color: '#a3e635', glow: false, desc: '누적 니어미스 200회', stat: 'nearMisses', target: 200 },
+
+        { id: 'brave_heart', name: '[강심장]', color: '#a855f7', glow: false, desc: '과부하 채널 25,000점 돌파', stat: 'bestHardScore', target: 25000 },
+        { id: 'overload_lord', name: '[과부하 지배자]', color: '#e879f9', glow: true, desc: '과부하 채널 50,000점 돌파', stat: 'bestHardScore', target: 50000 },
+        { id: 'shadow_agent', name: '[그림자 요원]', color: '#cbd5e1', glow: false, desc: '3,000 스크랩', cost: 3000 },
+        { id: 'neon_collector', name: '[네온 수집가]', color: '#f472b6', glow: false, desc: '6,000 스크랩', cost: 6000 },
+        { id: 'gold_guardian', name: '[황금 수호자]', color: '#fbbf24', glow: true, desc: '12,000 스크랩', cost: 12000 },
+
+        { id: 'top_ten', name: '[톱 텐 진입]', color: '#cd7f32', glow: false, desc: '오늘의 랭킹 TOP 10 1회', stat: 'dailyTop10', target: 1 },
+        { id: 'podium_hunter', name: '[포디움 헌터]', color: '#cbd5e1', glow: false, desc: '오늘의 랭킹 TOP 3 1회', stat: 'dailyTop3', target: 1 },
+        { id: 'weekly_champ', name: '[주간 제패자]', color: '#e0f2fe', glow: true, desc: '이번 주 랭킹 TOP 3 1회', stat: 'weeklyTop3', target: 1 },
+        { id: 'legend_pilot', name: '[전설의 조종사]', color: '#fde047', glow: true, desc: '오늘 1위 3회 또는 주간 1위 1회', special: 'legend' }
+      ];
+      const TITLE_MAP = Object.fromEntries(TITLES.map(t => [t.id, t]));
+
+      const PROFILE_KEY = 'drone_evade_profile_v1';
+      function defaultProfile() {
+        return {
+          scrap: 0,
+          ownedSkins: ['default'],
+          ownedTrails: ['standard'],
+          ownedTitles: ['rookie'],
+          skin: 'default',
+          trail: 'standard',
+          title: 'rookie',
+          stats: {
+            games: 0, totalKills: 0, heavyKills: 0, chains3: 0,
+            bestTime: 0, bestWave: 1, bestNormalScore: 0, bestHardScore: 0,
+            totalItems: 0, empPicked: 0, shieldBlocks: 0, speedPicked: 0, nearMisses: 0,
+            dailyTop10: 0, dailyTop3: 0, dailyTop1: 0, weeklyTop3: 0, weeklyTop1: 0
+          }
+        };
+      }
+      function loadProfile() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+          if (!raw) return defaultProfile();
+          const base = defaultProfile();
+          return {
+            ...base,
+            ...raw,
+            ownedSkins: Array.isArray(raw.ownedSkins) ? [...new Set(['default', ...raw.ownedSkins])] : ['default'],
+            ownedTrails: Array.isArray(raw.ownedTrails) ? [...new Set(['standard', ...raw.ownedTrails])] : ['standard'],
+            ownedTitles: Array.isArray(raw.ownedTitles) ? [...new Set(['rookie', ...raw.ownedTitles])] : ['rookie'],
+            stats: { ...base.stats, ...(raw.stats || {}) }
+          };
+        } catch { return defaultProfile(); }
+      }
+      const profile = loadProfile();
+      function saveProfile() {
+        try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch {}
+        updateProfileBadges();
+      }
+      function updateProfileBadges() {
+        const hs = document.getElementById('home-scrap');
+        const ls = document.getElementById('locker-scrap');
+        const tp = document.getElementById('home-title-preview');
+        if (hs) hs.textContent = profile.scrap.toLocaleString();
+        if (ls) ls.textContent = profile.scrap.toLocaleString();
+        if (tp) {
+          const t = TITLE_MAP[profile.title] || TITLES[0];
+          tp.textContent = t.name;
+          tp.style.color = t.color;
+          tp.style.textShadow = t.glow ? `0 0 8px ${t.color}` : 'none';
+        }
+      }
+      function checkTitleUnlocks() {
+        const newly = [];
+        for (const t of TITLES) {
+          if (profile.ownedTitles.includes(t.id)) continue;
+          if (t.special === 'legend') {
+            if (profile.stats.dailyTop1 >= 3 || profile.stats.weeklyTop1 >= 1) {
+              profile.ownedTitles.push(t.id);
+              newly.push(t);
+            }
+          } else if (t.stat && (profile.stats[t.stat] || 0) >= t.target) {
+            profile.ownedTitles.push(t.id);
+            newly.push(t);
+          }
+        }
+        return newly;
+      }
+      let activeLockerTab = 'skins';
+      function renderLocker() {
+        updateProfileBadges();
+        const grid = document.getElementById('locker-grid');
+        if (!grid) return;
+        grid.className = activeLockerTab === 'titles' ? 'locker-grid titles-col' : 'locker-grid';
+        let html = '';
+        if (activeLockerTab === 'skins') {
+          html = SKINS.map(s => {
+            const owned = profile.ownedSkins.includes(s.id);
+            const eq = profile.skin === s.id;
+            const sw = s.visor || '#38bdf8';
+            const btn = eq
+              ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
+              : owned
+                ? `<button type="button" class="cos-btn eq" data-act="eq-skin" data-id="${s.id}">장착</button>`
+                : `<button type="button" class="cos-btn buy" data-act="buy-skin" data-id="${s.id}" ${profile.scrap < s.cost ? 'disabled' : ''}>⚙ ${s.cost.toLocaleString()}</button>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="cos-name">${s.name}</span><span class="cos-swatch" style="background:${s.body};box-shadow:0 0 0 2px ${sw} inset;"></span></div><div class="cos-desc">${s.desc}</div>${btn}</div>`;
+          }).join('');
+        } else if (activeLockerTab === 'trails') {
+          html = TRAILS.map(tr => {
+            const owned = profile.ownedTrails.includes(tr.id);
+            const eq = profile.trail === tr.id;
+            const bg = `linear-gradient(135deg, ${tr.colors.join(',')})`;
+            const btn = eq
+              ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
+              : owned
+                ? `<button type="button" class="cos-btn eq" data-act="eq-trail" data-id="${tr.id}">장착</button>`
+                : `<button type="button" class="cos-btn buy" data-act="buy-trail" data-id="${tr.id}" ${profile.scrap < tr.cost ? 'disabled' : ''}>⚙ ${tr.cost.toLocaleString()}</button>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
+          }).join('');
+        } else {
+          html = TITLES.map(t => {
+            const owned = profile.ownedTitles.includes(t.id);
+            const eq = profile.title === t.id;
+            let progHtml = '';
+            if (!owned && t.stat) {
+              const cur = Math.min(t.target, Math.floor(profile.stats[t.stat] || 0));
+              const pct = Math.min(100, Math.round((cur / t.target) * 100));
+              progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur.toLocaleString()} / ${t.target.toLocaleString()}</div>`;
+            } else if (!owned && t.special === 'legend') {
+              progHtml = `<div class="cos-desc">오늘 1위 ${profile.stats.dailyTop1}/3 · 주간 1위 ${profile.stats.weeklyTop1}/1</div>`;
+            }
+            const btn = eq
+              ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
+              : owned
+                ? `<button type="button" class="cos-btn eq" data-act="eq-title" data-id="${t.id}">장착</button>`
+                : t.cost
+                  ? `<button type="button" class="cos-btn buy" data-act="buy-title" data-id="${t.id}" ${profile.scrap < t.cost ? 'disabled' : ''}>⚙ ${t.cost.toLocaleString()} 구매</button>`
+                  : `<button type="button" class="cos-btn" disabled>업적 달성 시 해금</button>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${t.name}</span><span class="cos-desc" style="text-align:right;">${t.desc}</span></div>${progHtml}${btn}</div>`;
+          }).join('');
+        }
+        grid.innerHTML = html;
+      }
 
       function resize() {
         width = window.innerWidth; height = window.innerHeight;
@@ -488,7 +719,7 @@
           document.getElementById('hud-combo').textContent = `x${me.combo}`;
           document.getElementById('hud-wave').textContent = String(me.wave);
           document.getElementById('hud-combo-pill').classList.toggle('combo-active', me.combo > 1);
-          document.getElementById('combo-bar-fill').style.width = me.combo > 1 ? `${Math.min(100, (me.comboTime / 4.0) * 100)}%` : '0%';
+          document.getElementById('combo-bar-fill').style.width = me.combo > 1 ? `${Math.min(100, (me.comboTime / 3.0) * 100)}%` : '0%';
           mySpeedBoost = me.speedBoost || 0;
           myShield = me.shield || 0;
           document.getElementById('chip-emp').classList.toggle('show', (snap.empSlowTime || 0) > 0);
@@ -538,10 +769,42 @@
           } else if (ev.kind === 'playerDead' && ev.id === myId) {
             beep(250, 65, 0.5, 'sawtooth', 0.12);
             inGame = false;
+            const earnedScrap = Math.max(0, Math.floor((ev.score || 0) / 100) + (ev.kills || 0) * 2 + (ev.itemsPicked || 0) * 5);
+            profile.scrap += earnedScrap;
+            profile.stats.games += 1;
+            profile.stats.totalKills += ev.kills || 0;
+            profile.stats.heavyKills += ev.heavyKills || 0;
+            profile.stats.chains3 += ev.chains3 || 0;
+            profile.stats.bestTime = Math.max(profile.stats.bestTime, ev.time || 0);
+            profile.stats.bestWave = Math.max(profile.stats.bestWave, ev.wave || 1);
+            if (ev.channelId === 'hard') profile.stats.bestHardScore = Math.max(profile.stats.bestHardScore, ev.score || 0);
+            else profile.stats.bestNormalScore = Math.max(profile.stats.bestNormalScore, ev.score || 0);
+            profile.stats.totalItems += ev.itemsPicked || 0;
+            profile.stats.empPicked += ev.empPicked || 0;
+            profile.stats.shieldBlocks += ev.shieldBlocks || 0;
+            profile.stats.speedPicked += ev.speedPicked || 0;
+            profile.stats.nearMisses += ev.nearMisses || 0;
+            if (ev.dailyRank >= 1 && ev.dailyRank <= 10) profile.stats.dailyTop10 += 1;
+            if (ev.dailyRank >= 1 && ev.dailyRank <= 3) profile.stats.dailyTop3 += 1;
+            if (ev.dailyRank === 1) profile.stats.dailyTop1 += 1;
+            if (ev.weeklyRank >= 1 && ev.weeklyRank <= 3) profile.stats.weeklyTop3 += 1;
+            if (ev.weeklyRank === 1) profile.stats.weeklyTop1 += 1;
+            const newlyUnlocked = checkTitleUnlocks();
+            saveProfile();
+
             document.getElementById('stat-time').textContent = formatTime(ev.time);
             document.getElementById('stat-score').textContent = ev.score.toLocaleString();
             document.getElementById('stat-kills').textContent = String(ev.kills);
             document.getElementById('stat-wave').textContent = String(ev.wave);
+            const rewardEl = document.getElementById('over-reward');
+            if (rewardEl) {
+              let html = `<div>⚙ <strong>+${earnedScrap.toLocaleString()} 스크랩</strong> 획득 (보유: ${profile.scrap.toLocaleString()})</div>`;
+              if (newlyUnlocked.length > 0) {
+                html += `<div class="over-unlocks">` + newlyUnlocked.map(t => `<span class="title-badge-chip" style="color:${t.color};">🎉 ${t.name} 해금!</span>`).join('') + `</div>`;
+              }
+              rewardEl.innerHTML = html;
+              rewardEl.style.display = 'block';
+            }
             const goalEl = document.getElementById('retry-goal');
             if (ev.score > localBest) {
               localBest = ev.score;
@@ -628,7 +891,7 @@
         ensureAudio();
         const name = (nickInput.value || '').trim() || '조종사';
         try { localStorage.setItem('drone_nick', name); } catch {}
-        socket.emit('join', { channelId: activeChannelId, name });
+        socket.emit('join', { channelId: activeChannelId, name, skin: profile.skin, trail: profile.trail, title: profile.title });
       };
       document.getElementById('btn-start').addEventListener('click', joinChannel);
       document.getElementById('btn-restart').addEventListener('click', joinChannel);
@@ -648,6 +911,44 @@
         t.classList.add('active'); rankTab = t.dataset.tab; renderSideRank(true);
       }));
       document.getElementById('btn-home-rank').addEventListener('click', () => { renderModalRank(); document.getElementById('overlay-ranking').classList.remove('hidden'); });
+      document.getElementById('btn-home-locker').addEventListener('click', () => { renderLocker(); document.getElementById('overlay-locker').classList.remove('hidden'); });
+      document.getElementById('btn-close-locker').addEventListener('click', () => document.getElementById('overlay-locker').classList.add('hidden'));
+      document.querySelectorAll('.locker-tab').forEach(btn => btn.addEventListener('click', () => {
+        activeLockerTab = btn.dataset.ltab;
+        document.querySelectorAll('.locker-tab').forEach(b => b.classList.toggle('active', b === btn));
+        renderLocker();
+      }));
+      document.getElementById('locker-grid').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-act]');
+        if (!b || b.disabled) return;
+        const act = b.dataset.act, id = b.dataset.id;
+        if (act === 'buy-skin') {
+          const item = SKIN_MAP[id];
+          if (item && profile.scrap >= item.cost && !profile.ownedSkins.includes(id)) {
+            profile.scrap -= item.cost; profile.ownedSkins.push(id); profile.skin = id;
+          }
+        } else if (act === 'eq-skin') {
+          if (profile.ownedSkins.includes(id)) profile.skin = id;
+        } else if (act === 'buy-trail') {
+          const item = TRAIL_MAP[id];
+          if (item && profile.scrap >= item.cost && !profile.ownedTrails.includes(id)) {
+            profile.scrap -= item.cost; profile.ownedTrails.push(id); profile.trail = id;
+          }
+        } else if (act === 'eq-trail') {
+          if (profile.ownedTrails.includes(id)) profile.trail = id;
+        } else if (act === 'buy-title') {
+          const item = TITLE_MAP[id];
+          if (item && item.cost && profile.scrap >= item.cost && !profile.ownedTitles.includes(id)) {
+            profile.scrap -= item.cost; profile.ownedTitles.push(id); profile.title = id;
+          }
+        } else if (act === 'eq-title') {
+          if (profile.ownedTitles.includes(id)) profile.title = id;
+        }
+        saveProfile();
+        if (socket && socket.connected) socket.emit('setCosmetic', { skin: profile.skin, trail: profile.trail, title: profile.title });
+        renderLocker();
+      });
+      updateProfileBadges();
       document.getElementById('btn-close-ranking').addEventListener('click', () => document.getElementById('overlay-ranking').classList.add('hidden'));
       document.querySelectorAll('.modal-rank-tab').forEach(t => t.addEventListener('click', () => {
         document.querySelectorAll('.modal-rank-tab').forEach(x => x.classList.remove('active'));
@@ -655,16 +956,19 @@
       }));
 
       // Rendering
-      function drawAgent(angle, color, isMe, invuln) {
+      function drawAgent(angle, color, isMe, invuln, skinId = 'default') {
+        const sk = SKIN_MAP[skinId] || SKIN_MAP.default;
+        const visorCol = invuln && isMe ? '#ffffff' : (sk.visor || color);
+        const strokeCol = invuln && isMe ? '#ffffff' : (sk.stroke || color);
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
         ctx.beginPath(); ctx.ellipse(-2, 3, 11, 9, 0, 0, Math.PI * 2); ctx.fill();
         ctx.rotate(angle);
-        ctx.fillStyle = isMe ? '#1e293b' : '#273244';
-        ctx.strokeStyle = invuln && isMe ? '#ffffff' : color; ctx.lineWidth = isMe ? 1.8 : 1.3;
+        ctx.fillStyle = isMe ? sk.body : sk.bodyR;
+        ctx.strokeStyle = strokeCol; ctx.lineWidth = isMe ? 1.8 : 1.3;
         ctx.beginPath(); ctx.roundRect(-6, -10.5, 11, 21, 5); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(-10.5, -5.5, 6.5, 11, 2); ctx.fill();
-        ctx.fillStyle = isMe ? '#334155' : '#3b485c'; ctx.beginPath(); ctx.arc(0.5, 0, 6.6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = invuln && isMe ? '#ffffff' : color; ctx.beginPath(); ctx.arc(1.8, 0, 5.4, -0.85, 0.85); ctx.lineTo(2.2, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = sk.pack; ctx.beginPath(); ctx.roundRect(-10.5, -5.5, 6.5, 11, 2); ctx.fill();
+        ctx.fillStyle = sk.helmet; ctx.beginPath(); ctx.arc(0.5, 0, 6.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = visorCol; ctx.beginPath(); ctx.arc(1.8, 0, 5.4, -0.85, 0.85); ctx.lineTo(2.2, 0); ctx.closePath(); ctx.fill();
       }
 
       let last = performance.now();
@@ -801,9 +1105,25 @@
             if (isMe) { ctx.strokeStyle = 'rgba(56,189,248,0.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke(); }
             if (p.shield > 0) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
             if (p.speedBoost > 0) { ctx.strokeStyle = 'rgba(251,191,36,0.85)'; ctx.setLineDash([5,4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 19, radarAngle * 8, radarAngle * 8 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-            drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln);
+            const skinId = isMe ? profile.skin : (p.skin || 'default');
+            const trailId = isMe ? profile.trail : (p.trail || 'standard');
+            const titleId = isMe ? profile.title : (p.title || 'rookie');
+            if ((p.dash || (isMe && predLocal.dashTime > 0)) && Math.random() < 0.85) {
+              const tr = TRAIL_MAP[trailId] || TRAIL_MAP.standard;
+              const col = tr.colors[Math.floor(Math.random() * tr.colors.length)];
+              particles.push({ x: px + (Math.random() - 0.5) * 10, y: py + (Math.random() - 0.5) * 10, vx: -Math.cos(pa) * (40 + Math.random() * 55), vy: -Math.sin(pa) * (40 + Math.random() * 55), size: 2.5 + Math.random() * 3.5, color: col, life: 0.28 + Math.random() * 0.14, maxLife: 0.42 });
+            }
+            drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId);
             ctx.restore();
-            ctx.save(); ctx.font = '600 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)'; ctx.fillText(p.name, px, py - 19); ctx.restore();
+            const titleObj = TITLE_MAP[titleId] || TITLE_MAP.rookie;
+            ctx.save(); ctx.textAlign = 'center';
+            ctx.font = '800 8.5px sans-serif'; ctx.fillStyle = titleObj.color;
+            if (titleObj.glow) { ctx.shadowColor = titleObj.color; ctx.shadowBlur = 7; }
+            ctx.fillText(titleObj.name, px, py - 30);
+            ctx.shadowBlur = 0;
+            ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)';
+            ctx.fillText(p.name, px, py - 19);
+            ctx.restore();
           }
         }
         for (const p of particles) { ctx.save(); ctx.globalAlpha = p.life / p.maxLife; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
