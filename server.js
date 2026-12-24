@@ -276,6 +276,7 @@ function getOrCreateChannel(rawId) {
     drones: [],
     items: [],
     events: [],
+    chatLog: [],
     nextDroneId: 1,
     nextItemId: 1,
     spawnTimer: 0.5,
@@ -712,6 +713,7 @@ app.get('/api/channels', (_req, res) => res.json(getChannelCounts()));
 // --- Socket.IO Connection ---
 io.on('connection', (socket) => {
   let currentChId = null;
+  let lastChatAt = 0;
 
   socket.emit('channels', getChannelCounts());
   socket.emit('rankings', getLeaderboards());
@@ -782,6 +784,7 @@ io.on('connection', (socket) => {
     }
 
     socket.emit('joined', { id: socket.id, ch: ch.id, name: ch.name });
+    socket.emit('chatHistory', ch.chatLog.slice(-20));
     io.emit('channels', getChannelCounts());
   });
 
@@ -812,6 +815,30 @@ io.on('connection', (socket) => {
     p.invulnTime = Math.max(p.invulnTime, 0.25);
     p.dashCooldown = 1.75;
     ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y, angle: p.angle });
+  });
+
+  socket.on('chat', (payload = {}) => {
+    if (!currentChId) return;
+    const now = Date.now();
+    if (now - lastChatAt < 900) return;
+    const ch = channels.get(currentChId);
+    if (!ch) return;
+    const p = ch.players.get(socket.id);
+    if (!p) return;
+    const text = String(payload.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!text) return;
+    lastChatAt = now;
+    const msg = {
+      id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
+      name: p.name,
+      title: p.title || 'rookie',
+      color: p.color || '#38bdf8',
+      text,
+      ts: now
+    };
+    ch.chatLog.push(msg);
+    if (ch.chatLog.length > 25) ch.chatLog.shift();
+    io.to(ch.id).emit('chat', msg);
   });
 
   socket.on('setCosmetic', (payload = {}) => {

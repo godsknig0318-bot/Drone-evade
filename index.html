@@ -179,6 +179,20 @@
     .title-badge-chip { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid currentColor; background: rgba(2,6,23,0.65); }
     .over-reward { margin: 8px 0 12px; padding: 9px 11px; border-radius: 10px; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.32); font-size: 12px; color: #fde68a; text-align: left; }
     .over-unlocks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+    #chat-widget { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px)); z-index: 16; display: none; flex-direction: column; align-items: flex-start; gap: 6px; }
+    #chat-toggle { position: relative; padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.45); background: rgba(15,23,42,0.82); color: #e2e8f0; font-size: 12px; font-weight: 800; cursor: pointer; backdrop-filter: blur(8px); }
+    #chat-unread { display: none; position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
+    #chat-panel { width: min(270px, calc(100vw - 28px)); background: rgba(15,23,42,0.88); border: 1px solid rgba(148,163,184,0.28); border-radius: 12px; padding: 8px; backdrop-filter: blur(10px); display: flex; flex-direction: column; gap: 6px; }
+    #chat-panel.collapsed { display: none; }
+    #chat-list { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; line-height: 1.35; text-align: left; }
+    .chat-row { word-break: break-word; padding: 2px 4px; border-radius: 6px; background: rgba(30,41,59,0.52); color: #f1f5f9; }
+    .chat-form { display: flex; gap: 5px; }
+    #chat-input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3); background: rgba(2,6,23,0.72); color: #f8fafc; font-size: 12px; outline: none; }
+    #chat-send { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(56,189,248,0.55); background: rgba(56,189,248,0.22); color: #e0f2fe; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    @media (orientation: landscape) and (max-height: 540px) {
+      #chat-widget { left: max(124px, calc(env(safe-area-inset-left) + 116px)); bottom: max(12px, env(safe-area-inset-bottom)); }
+      #chat-list { max-height: 110px; }
+    }
     .primary-btn { width: 100%; padding: 13px 18px; border: none; border-radius: 12px; background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
     .home-rank-btn { padding: 0 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.42); background: rgba(251,191,36,0.12); color: #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .secondary-btn { width: 100%; margin-top: 8px; padding: 11px 16px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,42,0.72); color: #e2e8f0; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -240,6 +254,17 @@
         <div class="rank-list" id="rank-list"></div>
         <div class="rank-sub" id="rank-sub">실시간 서버 연동 중</div>
       </div>
+    </div>
+
+    <div id="chat-widget">
+      <div id="chat-panel" class="collapsed">
+        <div id="chat-list"></div>
+        <form class="chat-form" id="chat-form" autocomplete="off">
+          <input id="chat-input" type="text" maxlength="60" placeholder="메시지 입력 (Enter)" />
+          <button type="submit" id="chat-send">전송</button>
+        </form>
+      </div>
+      <button id="chat-toggle" type="button">💬 채팅<span id="chat-unread">0</span></button>
     </div>
 
     <div id="bottom-controls">
@@ -672,6 +697,56 @@
         renderSideRank(true);
       });
 
+      // --- Real-time Channel Chat (XSS-safe, collapsed by default) ---
+      const chatPanel = document.getElementById('chat-panel');
+      const chatList = document.getElementById('chat-list');
+      const chatInput = document.getElementById('chat-input');
+      const chatUnreadEl = document.getElementById('chat-unread');
+      let chatUnread = 0;
+      function updateChatUnread() {
+        if (!chatUnreadEl) return;
+        if (chatUnread > 0) {
+          chatUnreadEl.textContent = chatUnread > 9 ? '9+' : String(chatUnread);
+          chatUnreadEl.style.display = 'inline-block';
+        } else {
+          chatUnreadEl.style.display = 'none';
+        }
+      }
+      function appendChatMsg(msg, isHistory = false) {
+        if (!chatList || !msg) return;
+        const row = document.createElement('div');
+        row.className = 'chat-row';
+        const tObj = TITLE_MAP[msg.title] || TITLE_MAP.rookie;
+        const tSpan = document.createElement('span');
+        tSpan.style.color = tObj.color;
+        tSpan.style.fontWeight = '800';
+        tSpan.style.fontSize = '10px';
+        tSpan.style.marginRight = '3px';
+        tSpan.textContent = tObj.name;
+        const nSpan = document.createElement('strong');
+        nSpan.style.color = msg.color || '#38bdf8';
+        nSpan.style.marginRight = '4px';
+        nSpan.textContent = msg.name + ':';
+        const txt = document.createElement('span');
+        txt.textContent = msg.text;
+        row.appendChild(tSpan);
+        row.appendChild(nSpan);
+        row.appendChild(txt);
+        chatList.appendChild(row);
+        while (chatList.children.length > 30) chatList.removeChild(chatList.firstChild);
+        chatList.scrollTop = chatList.scrollHeight;
+        if (!isHistory && chatPanel.classList.contains('collapsed')) {
+          chatUnread += 1;
+          updateChatUnread();
+        }
+      }
+      socket.on('chatHistory', (list) => {
+        if (!chatList) return;
+        chatList.innerHTML = '';
+        if (Array.isArray(list)) list.forEach(m => appendChatMsg(m, true));
+      });
+      socket.on('chat', (msg) => appendChatMsg(msg, false));
+
       socket.on('joined', (info) => {
         myId = info.id;
         inGame = true;
@@ -681,6 +756,9 @@
         document.getElementById('overlay-title').classList.add('hidden');
         document.getElementById('overlay-gameover').classList.add('hidden');
         document.getElementById('rank-widget').style.display = 'flex';
+        document.getElementById('chat-widget').style.display = 'flex';
+        document.getElementById('chat-panel').classList.add('collapsed');
+        chatUnread = 0; updateChatUnread();
         rankPanel.classList.add('collapsed');
       });
 
@@ -864,6 +942,8 @@
       }
 
       window.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
         keys.add(e.code);
         sendInputNow();
@@ -935,6 +1015,7 @@
         document.getElementById('overlay-gameover').classList.add('hidden');
         document.getElementById('overlay-title').classList.remove('hidden');
         document.getElementById('rank-widget').style.display = 'none';
+        document.getElementById('chat-widget').style.display = 'none';
       });
       document.getElementById('btn-mute').addEventListener('click', () => { ensureAudio(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; });
       const btnFs = document.getElementById('btn-fs');
@@ -964,6 +1045,24 @@
       }
       document.addEventListener('fullscreenchange', syncFsBtn);
       document.addEventListener('webkitfullscreenchange', syncFsBtn);
+      document.getElementById('chat-toggle').addEventListener('click', (e) => {
+        e.stopPropagation();
+        chatPanel.classList.toggle('collapsed');
+        if (!chatPanel.classList.contains('collapsed')) {
+          chatUnread = 0;
+          updateChatUnread();
+          chatList.scrollTop = chatList.scrollHeight;
+        }
+      });
+      document.getElementById('chat-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = (chatInput.value || '').trim();
+        if (!text) return;
+        socket.emit('chat', { text });
+        chatInput.value = '';
+        chatInput.blur();
+      });
+      document.getElementById('chat-panel').addEventListener('pointerdown', (e) => e.stopPropagation());
       document.getElementById('rank-toggle').addEventListener('click', () => {
         rankPanel.classList.toggle('collapsed');
         if (!rankPanel.classList.contains('collapsed')) renderSideRank(true);
