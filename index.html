@@ -275,9 +275,9 @@
           <div>
             <span class="entry-label">접속 채널 선택</span>
             <div class="channel-list" id="channel-list">
-              <button type="button" class="channel-btn active" data-ch="kr-1"><span class="ch-name">채널 1 · 서울</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-1">0/20</span></span></button>
-              <button type="button" class="channel-btn" data-ch="kr-2"><span class="ch-name">채널 2 · 부산</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-2">0/20</span></span></button>
-              <button type="button" class="channel-btn" data-ch="hard"><span class="ch-name">과부하 · x1.3</span><span class="ch-meta"><span class="ch-dot hard"></span><span id="ch-cnt-hard">0/20</span></span></button>
+              <button type="button" class="channel-btn active" data-ch="kr-1"><span class="ch-name">채널 1 · 서울 (사막기지)</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-1">0/20</span></span></button>
+              <button type="button" class="channel-btn" data-ch="kr-2"><span class="ch-name">채널 2 · 부산 (사막기지)</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-2">0/20</span></span></button>
+              <button type="button" class="channel-btn" data-ch="hard"><span class="ch-name">과부하 · x1.3 (야간광장)</span><span class="ch-meta"><span class="ch-dot hard"></span><span id="ch-cnt-hard">0/20</span></span></button>
             </div>
           </div>
         </div>
@@ -1056,6 +1056,171 @@
         ctx.beginPath(); ctx.arc(5.1, -2.2, 1.15, 0, Math.PI * 2); ctx.fill();
       }
 
+      // --- High-Craft Cached Channel Maps (Desert Airfield & Rainy Night Plaza) ---
+      const mapCache = {};
+      const rainDrops = Array.from({ length: 42 }, () => ({
+        x: Math.random() * 1600,
+        y: Math.random() * 1000,
+        len: 10 + Math.random() * 12,
+        spd: 380 + Math.random() * 180
+      }));
+
+      function buildMapCanvas(theme) {
+        const mc = document.createElement('canvas');
+        mc.width = WORLD_W;
+        mc.height = WORLD_H;
+        const g = mc.getContext('2d');
+        const cx = WORLD_W / 2, cy = WORLD_H / 2;
+
+        if (theme === 'desert') {
+          // 1. Warm muted sandstone desert base
+          g.fillStyle = '#c4a67c';
+          g.fillRect(0, 0, WORLD_W, WORLD_H);
+
+          // Soft dune & sand grain texture (deterministic-feel)
+          let seed = 42;
+          const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+          for (let i = 0; i < 420; i++) {
+            const x = rand() * WORLD_W, y = rand() * WORLD_H;
+            const r = 18 + rand() * 55;
+            g.fillStyle = rand() > 0.5 ? 'rgba(222,196,154,0.22)' : 'rgba(138,108,70,0.16)';
+            g.beginPath(); g.ellipse(x, y, r, r * 0.55, rand() * Math.PI, 0, Math.PI * 2); g.fill();
+          }
+
+          // 2. Concrete airfield tarmac pad (rounded outer apron + cross runway)
+          g.fillStyle = '#5c6066';
+          g.beginPath(); g.roundRect(140, 110, WORLD_W - 280, WORLD_H - 220, 72); g.fill();
+          // Dusty sand drift blending at apron edges
+          g.strokeStyle = 'rgba(196,166,124,0.55)'; g.lineWidth = 34;
+          g.beginPath(); g.roundRect(140, 110, WORLD_W - 280, WORLD_H - 220, 72); g.stroke();
+
+          // Main horizontal & vertical tarmac runways
+          g.fillStyle = '#52565c';
+          g.fillRect(0, cy - 170, WORLD_W, 340);
+          g.fillRect(cx - 190, 0, 380, WORLD_H);
+
+          // Subtle concrete slab seam grid
+          g.strokeStyle = 'rgba(30,34,40,0.28)'; g.lineWidth = 1.6;
+          for (let x = 0; x <= WORLD_W; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WORLD_H); g.stroke(); }
+          for (let y = 0; y <= WORLD_H; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(WORLD_W, y); g.stroke(); }
+
+          // Painted yellow taxi guide curves
+          g.strokeStyle = 'rgba(234,179,8,0.58)'; g.lineWidth = 5;
+          const cr = 180;
+          g.beginPath(); g.arc(cx - 190 - cr, cy - 170 - cr, cr, 0, Math.PI / 2); g.stroke();
+          g.beginPath(); g.arc(cx + 190 + cr, cy - 170 - cr, cr, Math.PI / 2, Math.PI); g.stroke();
+          g.beginPath(); g.arc(cx - 190 - cr, cy + 170 + cr, cr, -Math.PI / 2, 0); g.stroke();
+          g.beginPath(); g.arc(cx + 190 + cr, cy + 170 + cr, cr, Math.PI, Math.PI * 1.5); g.stroke();
+
+          // White dashed centerlines
+          g.strokeStyle = 'rgba(241,245,249,0.52)'; g.lineWidth = 6; g.setLineDash([36, 28]);
+          g.beginPath(); g.moveTo(80, cy); g.lineTo(WORLD_W - 80, cy); g.stroke();
+          g.beginPath(); g.moveTo(cx, 70); g.lineTo(cx, WORLD_H - 70); g.stroke();
+          g.setLineDash([]);
+
+          // Runway threshold zebra stripes
+          g.fillStyle = 'rgba(241,245,249,0.48)';
+          for (let i = -3; i <= 3; i++) {
+            g.fillRect(190, cy + i * 38 - 10, 62, 18);
+            g.fillRect(WORLD_W - 252, cy + i * 38 - 10, 62, 18);
+          }
+
+          // Subtle tactical circles on left & right of runway
+          g.strokeStyle = 'rgba(241,245,249,0.34)'; g.lineWidth = 4;
+          g.beginPath(); g.arc(380, cy, 48, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(WORLD_W - 380, cy, 48, 0, Math.PI * 2); g.stroke();
+
+          // Curved tire skid marks
+          g.strokeStyle = 'rgba(24,26,30,0.22)'; g.lineWidth = 6;
+          g.beginPath(); g.moveTo(420, cy + 80); g.quadraticCurveTo(cx, cy - 110, WORLD_W - 440, cy + 60); g.stroke();
+          g.beginPath(); g.moveTo(460, cy + 100); g.quadraticCurveTo(cx, cy - 88, WORLD_W - 420, cy + 80); g.stroke();
+
+          // Military perimeter barrier border
+          g.strokeStyle = '#7c6a52'; g.lineWidth = 22;
+          g.strokeRect(11, 11, WORLD_W - 22, WORLD_H - 22);
+          g.strokeStyle = '#a69173'; g.lineWidth = 6;
+          g.strokeRect(20, 20, WORLD_W - 40, WORLD_H - 40);
+        } else {
+          // 'rainy' — Rainy Night Urban Plaza (Channel 3 · Overdrive/HARD)
+          g.fillStyle = '#1e2733';
+          g.fillRect(0, 0, WORLD_W, WORLD_H);
+
+          // Damp slate stone plaza tiles with subtle color variance
+          let seed = 99;
+          const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+          const tw = 64, th = 64;
+          for (let y = 0; y < WORLD_H; y += th) {
+            for (let x = 0; x < WORLD_W; x += tw) {
+              const shade = Math.floor(rand() * 14);
+              g.fillStyle = `rgb(${28 + shade}, ${38 + shade}, ${50 + shade})`;
+              g.fillRect(x, y, tw - 1.5, th - 1.5);
+            }
+          }
+
+          // Crossroad dark wet asphalt plaza lanes
+          g.fillStyle = '#1a222d';
+          g.fillRect(0, cy - 165, WORLD_W, 330);
+          g.fillRect(cx - 190, 0, 380, WORLD_H);
+
+          // Crisp crosswalk zebra stripes on all 4 approaches
+          g.fillStyle = 'rgba(226,232,240,0.34)';
+          for (let i = -3; i <= 3; i++) {
+            g.fillRect(cx - 295, cy + i * 40 - 11, 72, 20);
+            g.fillRect(cx + 223, cy + i * 40 - 11, 72, 20);
+            g.fillRect(cx + i * 42 - 12, cy - 265, 22, 68);
+            g.fillRect(cx + i * 42 - 12, cy + 197, 22, 68);
+          }
+
+          // Minimal white lane brackets around center intersection
+          g.strokeStyle = 'rgba(226,232,240,0.28)'; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(cx - 420, cy - 120); g.lineTo(cx - 350, cy - 120); g.lineTo(cx - 350, cy - 75); g.stroke();
+          g.beginPath(); g.moveTo(cx + 420, cy - 120); g.lineTo(cx + 350, cy - 120); g.lineTo(cx + 350, cy - 75); g.stroke();
+          g.beginPath(); g.moveTo(cx - 420, cy + 120); g.lineTo(cx - 350, cy + 120); g.lineTo(cx - 350, cy + 75); g.stroke();
+          g.beginPath(); g.moveTo(cx + 420, cy + 120); g.lineTo(cx + 350, cy + 120); g.lineTo(cx + 350, cy + 75); g.stroke();
+
+          // Reflective wet puddles
+          for (let i = 0; i < 24; i++) {
+            const px = 120 + rand() * (WORLD_W - 240);
+            const py = 120 + rand() * (WORLD_H - 240);
+            const rx = 28 + rand() * 54, ry = 16 + rand() * 34;
+            g.fillStyle = 'rgba(56,189,248,0.065)';
+            g.beginPath(); g.ellipse(px, py, rx, ry, rand() * Math.PI, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = 'rgba(148,163,184,0.12)'; g.lineWidth = 1.5; g.stroke();
+          }
+
+          // Corner cyan & warm amber streetlamp glow pools
+          const lamps = [
+            { x: 160, y: 150, col: '56,189,248' },
+            { x: WORLD_W - 160, y: 150, col: '251,191,36' },
+            { x: 160, y: WORLD_H - 150, col: '251,191,36' },
+            { x: WORLD_W - 160, y: WORLD_H - 150, col: '56,189,248' },
+            { x: cx - 340, y: cy - 230, col: '251,191,36' },
+            { x: cx + 340, y: cy - 230, col: '56,189,248' },
+            { x: cx - 340, y: cy + 230, col: '56,189,248' },
+            { x: cx + 340, y: cy + 230, col: '251,191,36' }
+          ];
+          for (const lp of lamps) {
+            const grad = g.createRadialGradient(lp.x, lp.y, 12, lp.x, lp.y, 260);
+            grad.addColorStop(0, `rgba(${lp.col},0.22)`);
+            grad.addColorStop(1, `rgba(${lp.col},0)`);
+            g.fillStyle = grad;
+            g.beginPath(); g.arc(lp.x, lp.y, 260, 0, Math.PI * 2); g.fill();
+          }
+
+          // Outer dark urban curb & neon trim
+          g.strokeStyle = '#0f172a'; g.lineWidth = 20;
+          g.strokeRect(10, 10, WORLD_W - 20, WORLD_H - 20);
+          g.strokeStyle = 'rgba(56,189,248,0.48)'; g.lineWidth = 3;
+          g.strokeRect(2, 2, WORLD_W - 4, WORLD_H - 4);
+        }
+        return mc;
+      }
+
+      function getCurrentMapTheme() {
+        const ch = (latestState && latestState.ch) ? latestState.ch : activeChannelId;
+        return ch === 'hard' ? 'rainy' : 'desert';
+      }
+
       let last = performance.now();
       function frame(now) {
         let rawDt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1118,11 +1283,14 @@
         if (shakeTime > 0) ctx.translate((Math.random() * 2 - 1) * shakeMag, (Math.random() * 2 - 1) * shakeMag);
         ctx.save(); ctx.translate(width / 2, height / 2); ctx.scale(viewScale, viewScale); ctx.translate(-camera.x, -camera.y);
 
-        // Tactical grid
-        ctx.strokeStyle = latestState && latestState.empSlow ? 'rgba(16,185,129,0.12)' : 'rgba(56,189,248,0.07)';
-        for (let x = 0; x <= WORLD_W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke(); }
-        for (let y = 0; y <= WORLD_H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke(); }
-        ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+        // Channel-specific high-craft cached arena map
+        const mapTheme = getCurrentMapTheme();
+        if (!mapCache[mapTheme]) mapCache[mapTheme] = buildMapCanvas(mapTheme);
+        ctx.drawImage(mapCache[mapTheme], 0, 0);
+        if (latestState && latestState.empSlow) {
+          ctx.fillStyle = 'rgba(16,185,129,0.09)';
+          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        }
 
         for (const sc of scorches) {
           ctx.save(); ctx.globalAlpha = (sc.life / sc.maxLife) * 0.42;
@@ -1297,6 +1465,24 @@
         for (const p of particles) { ctx.save(); ctx.globalAlpha = p.life / p.maxLife; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
         for (const f of floatTexts) { ctx.save(); ctx.globalAlpha = f.life / f.maxLife; ctx.fillStyle = f.color; ctx.font = '800 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.restore(); }
         ctx.restore();
+
+        // Light diagonal rain on Rainy Night Plaza (Channel 3 · HARD)
+        if (mapTheme === 'rainy') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(186,230,253,0.18)';
+          ctx.lineWidth = 1.2;
+          for (const rd of rainDrops) {
+            rd.x -= rd.spd * 0.22 * dt;
+            rd.y += rd.spd * dt;
+            if (rd.y > height + 20) { rd.y = -20; rd.x = Math.random() * (width + 160); }
+            if (rd.x < -30) { rd.x = width + 40; }
+            ctx.beginPath();
+            ctx.moveTo(rd.x, rd.y);
+            ctx.lineTo(rd.x - rd.len * 0.22, rd.y + rd.len);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
 
         // Danger vignette when armed drone is nearby
         let danger = 0;
