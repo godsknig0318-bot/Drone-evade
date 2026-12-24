@@ -22,7 +22,7 @@ const CHANNEL_PRESETS = {
 
 const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
 
-const VALID_SKINS = new Set(['default', 'arctic', 'desert', 'cyber', 'crimson', 'gold']);
+const VALID_SKINS = new Set(['default', 'arctic', 'desert', 'cyber', 'crimson', 'gold', 'forest', 'navy', 'hazard', 'toxic', 'cobalt', 'inferno', 'phantom', 'plasma', 'obsidian']);
 const VALID_TRAILS = new Set(['standard', 'cyan', 'emerald', 'amber', 'violet', 'glitch']);
 const VALID_TITLE_IDS = new Set([
   'rookie', 'first_surv', 'dodge_instinct',

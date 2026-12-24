@@ -321,7 +321,7 @@
         </div>
         <p class="subtitle" style="margin-bottom:10px;">능력치 변화 없는 꾸미기 전용 · 실시간 채널에 그대로 표시</p>
         <div class="locker-tabs">
-          <button type="button" class="locker-tab active" data-ltab="skins">스킨 (6)</button>
+          <button type="button" class="locker-tab active" data-ltab="skins">스킨 (15)</button>
           <button type="button" class="locker-tab" data-ltab="trails">잔상 (6)</button>
           <button type="button" class="locker-tab" data-ltab="titles">칭호 (30)</button>
         </div>
@@ -357,12 +357,21 @@
 
       // --- Cosmetics: 6 Skins, 6 Trails, 30 Titles ---
       const SKINS = [
-        { id: 'default', name: '기본 요원', desc: '채널 컬러 + 시안 바이저', cost: 0, body: '#1e293b', bodyR: '#273244', helmet: '#334155', pack: '#0f172a', visor: null, stroke: null },
-        { id: 'arctic', name: '아크틱 화이트', desc: '화이트 갑옷 + 아이스 블루', cost: 250, body: '#e2e8f0', bodyR: '#cbd5e1', helmet: '#f8fafc', pack: '#64748b', visor: '#38bdf8', stroke: '#bae6fd' },
-        { id: 'desert', name: '데저트 탄', desc: '사막 전술복 + 앰버 바이저', cost: 500, body: '#a18867', bodyR: '#8f7758', helmet: '#b59c7b', pack: '#574835', visor: '#f59e0b', stroke: '#fde68a' },
-        { id: 'cyber', name: '네온 사이버', desc: '블랙 아머 + 핫핑크 발광', cost: 1200, body: '#0f172a', bodyR: '#1e1b4b', helmet: '#1e293b', pack: '#020617', visor: '#ec4899', stroke: '#22d3ee' },
-        { id: 'crimson', name: '크림슨 블랙옵스', desc: '무광 다크 + 적외선 바이저', cost: 2000, body: '#27272a', bodyR: '#18181b', helmet: '#3f3f46', pack: '#09090b', visor: '#ef4444', stroke: '#f87171' },
-        { id: 'gold', name: '골드 에이스', desc: '블랙 & 골드 메탈릭 헬멧', cost: 5000, body: '#1c1917', bodyR: '#292524', helmet: '#f59e0b', pack: '#78350f', visor: '#fef08a', stroke: '#fbbf24' }
+        { id: 'default', name: '기본 요원', desc: '전술 슬레이트 + 시안 바이저', cost: 0, body: '#1e293b', bodyR: '#273244', helmet: '#334155', pack: '#0f172a', rig: '#475569', visor: null, stroke: null, glow: false },
+        { id: 'arctic', name: '아크틱 화이트', desc: '설원 화이트 갑옷 + 아이스 블루', cost: 250, body: '#e2e8f0', bodyR: '#cbd5e1', helmet: '#f8fafc', pack: '#64748b', rig: '#94a3b8', visor: '#38bdf8', stroke: '#bae6fd', glow: false },
+        { id: 'forest', name: '포레스트 레인저', desc: '딥 올리브 전술복 + 라임 바이저', cost: 400, body: '#2f4538', bodyR: '#25382d', helmet: '#3d5a47', pack: '#1b2b22', rig: '#52705d', visor: '#a3e635', stroke: '#bef264', glow: false },
+        { id: 'desert', name: '데저트 탄', desc: '사막 전술복 + 앰버 바이저', cost: 500, body: '#a18867', bodyR: '#8f7758', helmet: '#b59c7b', pack: '#574835', rig: '#c7b08e', visor: '#f59e0b', stroke: '#fde68a', glow: false },
+        { id: 'navy', name: '네이비 고스트', desc: '다크 네이비 슈트 + 실버 바이저', cost: 650, body: '#172554', bodyR: '#1e3a8a', helmet: '#1e40af', pack: '#0f172a', rig: '#3b82f6', visor: '#e0f2fe', stroke: '#93c5fd', glow: false },
+        { id: 'hazard', name: '해저드 엔지니어', desc: '옐로우/블랙 방호복 + 오렌지', cost: 900, body: '#eab308', bodyR: '#ca8a04', helmet: '#facc15', pack: '#18181b', rig: '#27272a', visor: '#fb923c', stroke: '#fef08a', glow: false },
+        { id: 'cyber', name: '네온 사이버', desc: '블랙 아머 + 핫핑크 발광', cost: 1200, body: '#0f172a', bodyR: '#1e1b4b', helmet: '#1e293b', pack: '#020617', rig: '#312e81', visor: '#ec4899', stroke: '#22d3ee', glow: true },
+        { id: 'toxic', name: '톡식 바이오', desc: '차콜 방호복 + 네온 그린 발광', cost: 1400, body: '#18181b', bodyR: '#27272a', helmet: '#262626', pack: '#052e16', rig: '#166534', visor: '#4ade80', stroke: '#22c55e', glow: true },
+        { id: 'cobalt', name: '코발트 발키리', desc: '메탈릭 블루 + 화이트 시안', cost: 1800, body: '#1d4ed8', bodyR: '#1e40af', helmet: '#3b82f6', pack: '#0f172a', rig: '#60a5fa', visor: '#f0f9ff', stroke: '#38bdf8', glow: true },
+        { id: 'crimson', name: '크림슨 블랙옵스', desc: '무광 다크 + 적외선 바이저', cost: 2000, body: '#27272a', bodyR: '#18181b', helmet: '#3f3f46', pack: '#09090b', rig: '#7f1d1d', visor: '#ef4444', stroke: '#f87171', glow: true },
+        { id: 'inferno', name: '인페르노 브리처', desc: '블랙/크림슨 장갑 + 용암 코어', cost: 2400, body: '#450a0a', bodyR: '#310a0a', helmet: '#7f1d1d', pack: '#1c1917', rig: '#dc2626', visor: '#fb923c', stroke: '#f97316', glow: true },
+        { id: 'phantom', name: '팬텀 옵스', desc: '딥 퍼플 스텔스 + 마젠타 네온', cost: 3200, body: '#2e1065', bodyR: '#1e1b4b', helmet: '#4c1d95', pack: '#0f0721', rig: '#6d28d9', visor: '#f0abfc', stroke: '#e879f9', glow: true },
+        { id: 'plasma', name: '플라즈마 에이스', desc: '화이트 슬레이트 + 일렉트릭 퍼플', cost: 4000, body: '#f1f5f9', bodyR: '#cbd5e1', helmet: '#0f172a', pack: '#334155', rig: '#7c3aed', visor: '#22d3ee', stroke: '#a855f7', glow: true },
+        { id: 'gold', name: '골드 에이스', desc: '블랙 & 골드 메탈릭 헬멧', cost: 5000, body: '#1c1917', bodyR: '#292524', helmet: '#f59e0b', pack: '#78350f', rig: '#b45309', visor: '#fef08a', stroke: '#fbbf24', glow: true },
+        { id: 'obsidian', name: '옵시디언 로열', desc: '칠흑 아머 + 로즈골드 발광', cost: 7500, body: '#09090b', bodyR: '#18181b', helmet: '#18181b', pack: '#020617', rig: '#52525b', visor: '#fda4af', stroke: '#fbbf24', glow: true }
       ];
       const SKIN_MAP = Object.fromEntries(SKINS.map(s => [s.id, s]));
 
@@ -973,19 +982,78 @@
       }));
 
       // Rendering
-      function drawAgent(angle, color, isMe, invuln, skinId = 'default') {
+      function drawAgent(angle, color, isMe, invuln, skinId = 'default', moving = false) {
         const sk = SKIN_MAP[skinId] || SKIN_MAP.default;
         const visorCol = invuln && isMe ? '#ffffff' : (sk.visor || color);
         const strokeCol = invuln && isMe ? '#ffffff' : (sk.stroke || color);
-        ctx.fillStyle = 'rgba(0,0,0,0.4)';
-        ctx.beginPath(); ctx.ellipse(-2, 3, 11, 9, 0, 0, Math.PI * 2); ctx.fill();
+        const stride = moving ? Math.sin(radarAngle * 34) * 3.2 : 0;
+
+        // Soft overhead drop shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.44)';
+        ctx.beginPath(); ctx.ellipse(-2, 4, 13.5, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+
         ctx.rotate(angle);
+
+        // Animated boots (stride)
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.roundRect(-5 + stride, -7.2, 7.5, 4.2, 2); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(-5 - stride, 3.0, 7.5, 4.2, 2); ctx.fill();
+
+        // Tactical backpack + radio antenna with glowing tip
+        ctx.fillStyle = sk.pack;
+        ctx.strokeStyle = 'rgba(15,23,42,0.85)'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.roundRect(-12.5, -6.5, 7.2, 13, 2.2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = sk.rig || '#475569';
+        ctx.fillRect(-11.2, -4.5, 4.5, 3.2);
+        ctx.fillRect(-11.2, 1.3, 4.5, 3.2);
+        // Antenna
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(-10.5, -4.5); ctx.lineTo(-16.5, -7.2); ctx.stroke();
+        ctx.fillStyle = visorCol;
+        ctx.beginPath(); ctx.arc(-16.5, -7.2, 1.4, 0, Math.PI * 2); ctx.fill();
+
+        // Articulated arms + gloved hands
         ctx.fillStyle = isMe ? sk.body : sk.bodyR;
-        ctx.strokeStyle = strokeCol; ctx.lineWidth = isMe ? 1.8 : 1.3;
-        ctx.beginPath(); ctx.roundRect(-6, -10.5, 11, 21, 5); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = sk.pack; ctx.beginPath(); ctx.roundRect(-10.5, -5.5, 6.5, 11, 2); ctx.fill();
-        ctx.fillStyle = sk.helmet; ctx.beginPath(); ctx.arc(0.5, 0, 6.6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = visorCol; ctx.beginPath(); ctx.arc(1.8, 0, 5.4, -0.85, 0.85); ctx.lineTo(2.2, 0); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = strokeCol; ctx.lineWidth = 1.15;
+        ctx.beginPath(); ctx.roundRect(-2.5 - stride * 0.65, -13.2, 10.5, 4.8, 2.4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(-2.5 + stride * 0.65, 8.4, 10.5, 4.8, 2.4); ctx.fill(); ctx.stroke();
+        // Gloves
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(7.8 - stride * 0.65, -10.8, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(7.8 + stride * 0.65, 10.8, 2.3, 0, Math.PI * 2); ctx.fill();
+
+        // Armored torso + shoulder pads + chest pouches
+        ctx.fillStyle = isMe ? sk.body : sk.bodyR;
+        ctx.strokeStyle = strokeCol; ctx.lineWidth = isMe ? 1.7 : 1.25;
+        if (sk.glow) { ctx.shadowColor = strokeCol; ctx.shadowBlur = 8; }
+        ctx.beginPath(); ctx.roundRect(-6.5, -10.5, 12.2, 21, 5.2); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Tactical vest pouches across front
+        ctx.fillStyle = sk.rig || '#475569';
+        ctx.fillRect(2.2, -7.2, 3.2, 3.8);
+        ctx.fillRect(2.2, -1.9, 3.2, 3.8);
+        ctx.fillRect(2.2, 3.4, 3.2, 3.8);
+
+        // Rounded matte helmet + crown highlight
+        ctx.fillStyle = sk.helmet;
+        ctx.strokeStyle = 'rgba(2,6,23,0.7)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0.4, 0, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.beginPath(); ctx.ellipse(-1.2, -2.2, 3.4, 1.8, -0.45, 0, Math.PI * 2); ctx.fill();
+
+        // Glowing curved tactical visor
+        ctx.fillStyle = visorCol;
+        ctx.shadowColor = visorCol; ctx.shadowBlur = sk.glow ? 12 : 7;
+        ctx.beginPath();
+        ctx.arc(1.9, 0, 5.8, -0.92, 0.92);
+        ctx.quadraticCurveTo(3.6, 0, 1.9 + Math.cos(-0.92) * 5.8, Math.sin(-0.92) * 5.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        // Crisp visor reflection glint
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath(); ctx.arc(5.1, -2.2, 1.15, 0, Math.PI * 2); ctx.fill();
       }
 
       let last = performance.now();
@@ -1212,16 +1280,17 @@
                 particles.push({ x: px + (Math.random() - 0.5) * 8, y: py + (Math.random() - 0.5) * 8, vx: Math.cos(backA) * (35 + Math.random() * 40), vy: Math.sin(backA) * (35 + Math.random() * 40), size: 2.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? '#e0f2fe' : '#7dd3fc', life: 0.24, maxLife: 0.24 });
               }
             }
-            drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId);
+            const isMoving = isMe ? (Math.hypot(predLocal.vx, predLocal.vy) > 25) : true;
+            drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId, isMoving);
             ctx.restore();
             const titleObj = TITLE_MAP[titleId] || TITLE_MAP.rookie;
             ctx.save(); ctx.textAlign = 'center';
             ctx.font = '800 8.5px sans-serif'; ctx.fillStyle = titleObj.color;
             if (titleObj.glow) { ctx.shadowColor = titleObj.color; ctx.shadowBlur = 7; }
-            ctx.fillText(titleObj.name, px, py - 30);
+            ctx.fillText(titleObj.name, px, py - 33);
             ctx.shadowBlur = 0;
             ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)';
-            ctx.fillText(p.name, px, py - 19);
+            ctx.fillText(p.name, px, py - 22);
             ctx.restore();
           }
         }
