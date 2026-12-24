@@ -260,7 +260,7 @@
     </div>
 
     <div id="chat-widget">
-      <div id="chat-panel" class="collapsed">
+      <div id="chat-panel">
         <div id="chat-list"></div>
         <form class="chat-form" id="chat-form" autocomplete="off">
           <input id="chat-input" type="text" maxlength="60" placeholder="메시지 입력 (Enter)" />
@@ -760,7 +760,7 @@
         document.getElementById('overlay-gameover').classList.add('hidden');
         document.getElementById('rank-widget').style.display = 'flex';
         document.getElementById('chat-widget').style.display = 'flex';
-        document.getElementById('chat-panel').classList.add('collapsed');
+        document.getElementById('chat-panel').classList.remove('collapsed');
         chatUnread = 0; updateChatUnread();
         rankPanel.classList.add('collapsed');
       });
