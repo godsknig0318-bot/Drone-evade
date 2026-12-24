@@ -367,12 +367,12 @@
       const SKIN_MAP = Object.fromEntries(SKINS.map(s => [s.id, s]));
 
       const TRAILS = [
-        { id: 'standard', name: '스탠다드', desc: '기본 흰/하늘 잔상', cost: 0, colors: ['#e0f2fe', '#38bdf8'] },
-        { id: 'cyan', name: '일렉트릭 시안', desc: '파란 전기 스파크 궤적', cost: 300, colors: ['#22d3ee', '#0284c7', '#e0f2fe'] },
-        { id: 'emerald', name: '에메랄드 EMP', desc: '초록 디지털 파동 잔상', cost: 700, colors: ['#10b981', '#6ee7b7'] },
-        { id: 'amber', name: '앰버 플레임', desc: '주황~노랑 불꽃 불티', cost: 1500, colors: ['#f97316', '#fbbf24', '#ef4444'] },
-        { id: 'violet', name: '고스트 바이올렛', desc: '보라 네온 실루엣 겹침', cost: 2500, colors: ['#a855f7', '#e879f9', '#7e22ce'] },
-        { id: 'glitch', name: '글리치 레인보우', desc: 'RGB 네온 분리 잔상', cost: 6000, colors: ['#f43f5e', '#22d3ee', '#facc15', '#a855f7'] }
+        { id: 'standard', name: '스탠다드', desc: '부드러운 기본 공기 입자', cost: 0, colors: ['#e0f2fe', '#38bdf8'] },
+        { id: 'cyan', name: '일렉트릭 시안', desc: '지그재그 번개 줄기 궤적', cost: 300, colors: ['#22d3ee', '#0284c7', '#e0f2fe'] },
+        { id: 'emerald', name: '에메랄드 EMP', desc: '커지며 퍼지는 육각 파동', cost: 700, colors: ['#10b981', '#6ee7b7'] },
+        { id: 'amber', name: '앰버 플레임', desc: '뾰족한 화염·불꽃 궤적', cost: 1500, colors: ['#f97316', '#fbbf24', '#ef4444'] },
+        { id: 'violet', name: '고스트 바이올렛', desc: '조종사 실루엣 분신 잔상', cost: 2500, colors: ['#a855f7', '#e879f9', '#7e22ce'] },
+        { id: 'glitch', name: '글리치 레인보우', desc: 'RGB 어긋나는 픽셀 바', cost: 6000, colors: ['#f43f5e', '#22d3ee', '#facc15', '#a855f7'] }
       ];
       const TRAIL_MAP = Object.fromEntries(TRAILS.map(t => [t.id, t]));
 
@@ -577,7 +577,7 @@
 
       let latestState = null;
       let rankings = { dailyPeriod: '', weeklyPeriod: '', daily: [], weekly: [] };
-      const particles = [], shockwaves = [], floatTexts = [], scorches = [];
+      const particles = [], shockwaves = [], floatTexts = [], scorches = [], trailFx = [];
       let shakeTime = 0, shakeMag = 0, radarAngle = 0, hitStopTimer = 0, mySpeedBoost = 0, myShield = 0, localBest = 0;
       try { localBest = parseInt(localStorage.getItem("drone_rt_best") || "0", 10) || 0; } catch {}
 
@@ -1039,6 +1039,7 @@
         for (let i = shockwaves.length - 1; i >= 0; i--) { const s = shockwaves[i]; s.life -= dt; s.r = s.maxR * (1 - Math.pow(s.life / s.maxLife, 2)); if (s.life <= 0) shockwaves.splice(i, 1); }
         for (let i = floatTexts.length - 1; i >= 0; i--) { const f = floatTexts[i]; f.y -= 34 * dt; f.life -= dt; if (f.life <= 0) floatTexts.splice(i, 1); }
         for (let i = scorches.length - 1; i >= 0; i--) { scorches[i].life -= dt; if (scorches[i].life <= 0) scorches.splice(i, 1); }
+        for (let i = trailFx.length - 1; i >= 0; i--) { const tf = trailFx[i]; tf.life -= dt; if (tf.vx) tf.x += tf.vx * dt; if (tf.vy) tf.y += tf.vy * dt; if (tf.life <= 0) trailFx.splice(i, 1); }
 
         if (inGame && predLocal.ready) {
           camera.x += (predLocal.x - camera.x) * (1 - Math.exp(-10 * dt));
@@ -1115,6 +1116,55 @@
             }
             ctx.restore();
           }
+          // Distinct trail effects drawn behind players
+          for (const tf of trailFx) {
+            const a = Math.max(0, tf.life / tf.maxLife);
+            ctx.save();
+            ctx.translate(tf.x, tf.y);
+            ctx.globalAlpha = a;
+            if (tf.kind === 'cyan') {
+              // Zigzag electric bolt
+              ctx.strokeStyle = tf.color; ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 10; ctx.lineWidth = 2.2;
+              ctx.beginPath(); ctx.moveTo(0, 0);
+              for (const [ox, oy] of tf.pts) ctx.lineTo(ox, oy);
+              ctx.stroke();
+            } else if (tf.kind === 'emerald') {
+              // Expanding digital hexagon ring
+              const r = tf.r0 + (1 - a) * tf.rGrow;
+              ctx.rotate(tf.angle);
+              ctx.strokeStyle = tf.color; ctx.shadowColor = '#10b981'; ctx.shadowBlur = 8; ctx.lineWidth = 1.9;
+              ctx.beginPath();
+              for (let k = 0; k < 6; k++) {
+                const ha = (Math.PI / 3) * k;
+                const hx = Math.cos(ha) * r, hy = Math.sin(ha) * r;
+                if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+              }
+              ctx.closePath(); ctx.stroke();
+            } else if (tf.kind === 'amber') {
+              // Flame teardrop + glowing ember spark
+              ctx.rotate(tf.angle);
+              ctx.fillStyle = tf.color; ctx.shadowColor = '#f97316'; ctx.shadowBlur = 10;
+              ctx.beginPath();
+              const s = tf.size * (0.45 + a * 0.8);
+              ctx.moveTo(s, 0); ctx.lineTo(-s * 1.1, -s * 0.65); ctx.lineTo(-s * 0.6, 0); ctx.lineTo(-s * 1.1, s * 0.65);
+              ctx.closePath(); ctx.fill();
+            } else if (tf.kind === 'violet') {
+              // Translucent player silhouette afterimage
+              ctx.rotate(tf.angle);
+              ctx.globalAlpha = a * 0.62;
+              ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 1.4;
+              ctx.beginPath(); ctx.roundRect(-6, -10.5, 11, 21, 5); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#f0abfc'; ctx.beginPath(); ctx.arc(0.5, 0, 6.2, 0, Math.PI * 2); ctx.fill();
+            } else if (tf.kind === 'glitch') {
+              // RGB split horizontal glitch bars
+              ctx.globalAlpha = a * 0.88;
+              const w = tf.w, h = tf.h, off = tf.off;
+              ctx.fillStyle = '#f43f5e'; ctx.fillRect(-w/2 - off, -h/2 - 2, w, h);
+              ctx.fillStyle = '#22d3ee'; ctx.fillRect(-w/2 + off, -h/2 + 2, w, h);
+              ctx.fillStyle = '#facc15'; ctx.fillRect(-w/2, -h/2, w * 0.65, h * 0.8);
+            }
+            ctx.restore();
+          }
           for (const p of latestState.players) {
             if (!p.alive) continue;
             const isMe = p.id === myId;
@@ -1128,10 +1178,39 @@
             const skinId = isMe ? profile.skin : (p.skin || 'default');
             const trailId = isMe ? profile.trail : (p.trail || 'standard');
             const titleId = isMe ? profile.title : (p.title || 'rookie');
-            if ((p.dash || (isMe && predLocal.dashTime > 0)) && Math.random() < 0.85) {
-              const tr = TRAIL_MAP[trailId] || TRAIL_MAP.standard;
-              const col = tr.colors[Math.floor(Math.random() * tr.colors.length)];
-              particles.push({ x: px + (Math.random() - 0.5) * 10, y: py + (Math.random() - 0.5) * 10, vx: -Math.cos(pa) * (40 + Math.random() * 55), vy: -Math.sin(pa) * (40 + Math.random() * 55), size: 2.5 + Math.random() * 3.5, color: col, life: 0.28 + Math.random() * 0.14, maxLife: 0.42 });
+            if (p.dash || (isMe && predLocal.dashTime > 0)) {
+              const backA = pa + Math.PI;
+              if (trailId === 'cyan') {
+                if (Math.random() < 0.75) {
+                  const pts = [];
+                  let lx = 0, ly = 0;
+                  for (let s = 1; s <= 3; s++) {
+                    lx += Math.cos(backA) * 11 + (Math.random() - 0.5) * 12;
+                    ly += Math.sin(backA) * 11 + (Math.random() - 0.5) * 12;
+                    pts.push([lx, ly]);
+                  }
+                  trailFx.push({ kind: 'cyan', x: px, y: py, pts, color: Math.random() < 0.5 ? '#22d3ee' : '#e0f2fe', life: 0.22, maxLife: 0.22 });
+                }
+              } else if (trailId === 'emerald') {
+                if (Math.random() < 0.48) {
+                  trailFx.push({ kind: 'emerald', x: px, y: py, angle: Math.random() * Math.PI, r0: 7, rGrow: 18, color: Math.random() < 0.5 ? '#10b981' : '#6ee7b7', life: 0.36, maxLife: 0.36 });
+                }
+              } else if (trailId === 'amber') {
+                for (let k = 0; k < 2; k++) {
+                  const col = k === 0 ? '#f97316' : (Math.random() < 0.5 ? '#fbbf24' : '#ef4444');
+                  trailFx.push({ kind: 'amber', x: px + (Math.random() - 0.5) * 10, y: py + (Math.random() - 0.5) * 10, angle: backA + (Math.random() - 0.5) * 0.55, vx: Math.cos(backA) * (55 + Math.random() * 65), vy: Math.sin(backA) * (55 + Math.random() * 65), size: 5 + Math.random() * 4.5, color: col, life: 0.34, maxLife: 0.34 });
+                }
+              } else if (trailId === 'violet') {
+                if (Math.random() < 0.55) {
+                  trailFx.push({ kind: 'violet', x: px, y: py, angle: pa, life: 0.34, maxLife: 0.34 });
+                }
+              } else if (trailId === 'glitch') {
+                if (Math.random() < 0.72) {
+                  trailFx.push({ kind: 'glitch', x: px + (Math.random() - 0.5) * 16, y: py + (Math.random() - 0.5) * 14, w: 14 + Math.random() * 14, h: 3 + Math.random() * 4, off: 4 + Math.random() * 5, life: 0.24, maxLife: 0.24 });
+                }
+              } else if (Math.random() < 0.65) {
+                particles.push({ x: px + (Math.random() - 0.5) * 8, y: py + (Math.random() - 0.5) * 8, vx: Math.cos(backA) * (35 + Math.random() * 40), vy: Math.sin(backA) * (35 + Math.random() * 40), size: 2.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? '#e0f2fe' : '#7dd3fc', life: 0.24, maxLife: 0.24 });
+              }
             }
             drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId);
             ctx.restore();
