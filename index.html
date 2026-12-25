@@ -189,8 +189,31 @@
     #chat-panel.typing .chat-form { display: flex; }
     #chat-input { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.3); background: rgba(2,6,23,0.75); color: #f8fafc; font-size: 11.5px; outline: none; }
     #chat-send { padding: 5px 9px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.55); background: rgba(56,189,248,0.24); color: #e0f2fe; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-    @media (orientation: landscape) and (max-height: 540px) {
-      #chat-widget { left: max(12px, env(safe-area-inset-left)); bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 21vmin, 118px) + 18px); }
+    /* Portrait default: chat sits cleanly ABOVE bottom-left minimap (64px tall + 20px margin) */
+    @media (orientation: portrait) {
+      #chat-widget {
+        left: max(12px, env(safe-area-inset-left));
+        bottom: calc(env(safe-area-inset-bottom) + 96px);
+      }
+      #chat-panel { width: min(220px, 56vw); }
+      #chat-list { max-height: 112px; }
+      #hud { gap: 4px; }
+      .hud-group { flex-wrap: nowrap; gap: 4px; min-width: 0; }
+      .hud-pill { padding: 4px 6px; min-width: 0; }
+      .hud-value { font-size: 12px; }
+      .hud-label { font-size: 8px; }
+      .hud-actions { gap: 4px; }
+      .icon-btn { width: 32px; height: 32px; font-size: 14px; border-radius: 8px; }
+      #status-bars { top: calc(52px + env(safe-area-inset-top)); }
+      #rank-widget { top: calc(52px + env(safe-area-inset-top)); }
+      #control-hint { display: none; }
+    }
+    /* Landscape: chat sits cleanly ABOVE bottom-left DASH button */
+    @media (orientation: landscape) {
+      #chat-widget {
+        left: max(12px, env(safe-area-inset-left));
+        bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 21vmin, 118px) + 18px);
+      }
       #chat-panel { width: min(230px, 38vw); }
       #chat-list { max-height: 92px; }
     }
@@ -207,17 +230,16 @@
     .modal-rank-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; margin-bottom: 14px; text-align: left; }
     .modal-rank-row { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,0.68); font-size: 12.5px; font-variant-numeric: tabular-nums; }
     .modal-rank-wave { font-size: 11px; color: var(--muted); background: rgba(30,41,59,0.8); padding: 2px 6px; border-radius: 6px; }
+    @media (orientation: portrait) {
+      #bottom-controls { justify-content: flex-end; }
+    }
     @media (orientation: landscape) {
-      #bottom-controls { flex-direction: row-reverse; }
+      #bottom-controls { flex-direction: row-reverse; justify-content: space-between; }
       #control-hint { margin-right: 148px; }
     }
     @media (max-width: 640px) {
       #control-hint, .key-badge { display: none; }
-      #dash-btn { width: 76px; height: 76px; font-size: 13px; }
-      .hud-pill { padding: 4px 8px; min-width: 0; }
-      .hud-value { font-size: 13px; }
-      .hud-label { font-size: 8.5px; }
-      #rank-panel { width: 202px; }
+      #rank-panel { width: min(202px, 58vw); }
     }
   </style>
 </head>
