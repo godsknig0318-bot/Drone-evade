@@ -415,8 +415,8 @@
         </div>
         <div class="locker-tabs">
           <button type="button" class="locker-tab active" data-ltab="skins">스킨 (15)</button>
-          <button type="button" class="locker-tab" data-ltab="trails">잔상 (6)</button>
-          <button type="button" class="locker-tab" data-ltab="titles">칭호 (30)</button>
+          <button type="button" class="locker-tab" data-ltab="trails">잔상 (15)</button>
+          <button type="button" class="locker-tab" data-ltab="titles">칭호 (50)</button>
         </div>
         <div class="locker-grid" id="locker-grid"></div>
         <button type="button" class="secondary-btn" id="btn-close-locker">닫기</button>
@@ -469,12 +469,25 @@
       const SKIN_MAP = Object.fromEntries(SKINS.map(s => [s.id, s]));
 
       const TRAILS = [
-        { id: 'standard', name: '스탠다드', desc: '부드러운 기본 공기 입자', cost: 0, colors: ['#e0f2fe', '#38bdf8'] },
-        { id: 'cyan', name: '일렉트릭 시안', desc: '지그재그 번개 줄기 궤적', cost: 300, colors: ['#22d3ee', '#0284c7', '#e0f2fe'] },
-        { id: 'emerald', name: '에메랄드 EMP', desc: '커지며 퍼지는 육각 파동', cost: 700, colors: ['#10b981', '#6ee7b7'] },
-        { id: 'amber', name: '앰버 플레임', desc: '뾰족한 화염·불꽃 궤적', cost: 1500, colors: ['#f97316', '#fbbf24', '#ef4444'] },
-        { id: 'violet', name: '고스트 바이올렛', desc: '조종사 실루엣 분신 잔상', cost: 2500, colors: ['#a855f7', '#e879f9', '#7e22ce'] },
-        { id: 'glitch', name: '글리치 레인보우', desc: 'RGB 어긋나는 픽셀 바', cost: 6000, colors: ['#f43f5e', '#22d3ee', '#facc15', '#a855f7'] }
+        // 일반 (0 / 500 통일)
+        { id: 'standard', name: '스탠다드', desc: '일반 · 부드러운 바람결 선', cost: 0, colors: ['#e0f2fe', '#38bdf8'] },
+        { id: 'cyan', name: '일렉트릭 시안', desc: '일반 · 지그재그 번개 줄기', cost: 500, colors: ['#22d3ee', '#0284c7', '#e0f2fe'] },
+        { id: 'frost', name: '스노우 프로스트', desc: '일반 · 차가운 눈결정·서리', cost: 500, colors: ['#e0f2fe', '#bae6fd', '#ffffff'] },
+        { id: 'sand', name: '모래 폭풍', desc: '일반 · 사막 모래 먼지 궤적', cost: 500, colors: ['#fde68a', '#d97706', '#b45309'] },
+        // 희귀 (1,200 통일)
+        { id: 'emerald', name: '에메랄드 EMP', desc: '희귀 · 이중 육각 파동', cost: 1200, colors: ['#10b981', '#6ee7b7'] },
+        { id: 'pulse', name: '펄스 하트', desc: '희귀 · 핑크 심전도 파형', cost: 1200, colors: ['#f472b6', '#fda4af', '#fff1f2'] },
+        { id: 'blade', name: '블레이드 컷', desc: '희귀 · 날카로운 초승달 참격', cost: 1200, colors: ['#38bdf8', '#f8fafc', '#818cf8'] },
+        { id: 'amber', name: '앰버 플레임', desc: '희귀 · 뾰족한 화염 꼬리', cost: 1200, colors: ['#f97316', '#fbbf24', '#ef4444'] },
+        // 에픽 (2,800 통일)
+        { id: 'toxic_smoke', name: '독성 연막', desc: '에픽 · 형광 초록 독성 버블', cost: 2800, colors: ['#4ade80', '#16a34a', '#bbf7d0'] },
+        { id: 'violet', name: '고스트 바이올렛', desc: '에픽 · 조종사 분신 실루엣', cost: 2800, colors: ['#a855f7', '#e879f9', '#7e22ce'] },
+        { id: 'sakura', name: '체리 블로섬', desc: '에픽 · 회전하는 벚꽃 잎', cost: 2800, colors: ['#fbcfe8', '#f472b6', '#fdf2f8'] },
+        { id: 'matrix', name: '매트릭스 코드', desc: '에픽 · 흐르는 디지털 바', cost: 2800, colors: ['#22c55e', '#86efac', '#052e16'] },
+        // 전설 (6,000 통일)
+        { id: 'starlight', name: '스타라이트 코스모', desc: '전설 · 은하수 + 별똥별', cost: 6000, colors: ['#818cf8', '#c084fc', '#fde047'] },
+        { id: 'glitch', name: '글리치 레인보우', desc: '전설 · RGB 픽셀 스캔라인', cost: 6000, colors: ['#f43f5e', '#22d3ee', '#facc15', '#a855f7'] },
+        { id: 'gold_dragon', name: '골드 드래곤', desc: '전설 · 황금 리본 + 금분', cost: 6000, colors: ['#fbbf24', '#fef08a', '#b45309'] }
       ];
       const TRAIL_MAP = Object.fromEntries(TRAILS.map(t => [t.id, t]));
 
@@ -513,7 +526,31 @@
         { id: 'top_ten', name: '[톱 텐 진입]', color: '#cd7f32', glow: false, desc: '오늘의 랭킹 TOP 10 1회', stat: 'dailyTop10', target: 1 },
         { id: 'podium_hunter', name: '[포디움 헌터]', color: '#cbd5e1', glow: false, desc: '오늘의 랭킹 TOP 3 1회', stat: 'dailyTop3', target: 1 },
         { id: 'weekly_champ', name: '[주간 제패자]', color: '#e0f2fe', glow: true, desc: '이번 주 랭킹 TOP 3 1회', stat: 'weeklyTop3', target: 1 },
-        { id: 'legend_pilot', name: '[전설의 조종사]', color: '#fde047', glow: true, desc: '오늘 1위 3회 또는 주간 1위 1회', special: 'legend' }
+        { id: 'legend_pilot', name: '[전설의 조종사]', color: '#fde047', glow: true, desc: '오늘 1위 3회 또는 주간 1위 1회', special: 'legend' },
+
+        { id: 'warmup', name: '[워밍업]', color: '#cbd5e1', glow: false, desc: '누적 3판 플레이', stat: 'games', target: 3 },
+        { id: 'regular_agent', name: '[단골 요원]', color: '#93c5fd', glow: false, desc: '누적 50판 플레이', stat: 'games', target: 50 },
+        { id: 'channel_keeper', name: '[채널 지킴이]', color: '#60a5fa', glow: true, desc: '누적 200판 플레이', stat: 'games', target: 200 },
+        { id: 'surv_30', name: '[버티기 입문]', color: '#e2e8f0', glow: false, desc: '단일 판 30초 생존', stat: 'bestTime', target: 30 },
+        { id: 'surv_60', name: '[1분의 사투]', color: '#7dd3fc', glow: false, desc: '단일 판 60초 생존', stat: 'bestTime', target: 60 },
+        { id: 'passion_pilot', name: '[열정 파일럿]', color: '#fbbf24', glow: false, desc: '누적 15판 플레이', stat: 'games', target: 15 },
+
+        { id: 'novice_hunter', name: '[초보 사냥꾼]', color: '#fdba74', glow: false, desc: '누적 유폭 30회', stat: 'totalKills', target: 30 },
+        { id: 'drone_slayer', name: '[드론 학살자]', color: '#f43f5e', glow: true, desc: '누적 유폭 3,000회', stat: 'totalKills', target: 3000 },
+        { id: 'chain_rookie', name: '[연쇄 입문]', color: '#fda4af', glow: false, desc: '3연쇄 폭발 누적 3회', stat: 'chains3', target: 3 },
+        { id: 'armor_breaker', name: '[중장갑 파괴자]', color: '#d8b4fe', glow: false, desc: '중형 헥사 누적 25회 유폭', stat: 'heavyKills', target: 25 },
+        { id: 'hexa_predator', name: '[헥사 포식자]', color: '#c084fc', glow: true, desc: '중형 헥사 누적 300회 유폭', stat: 'heavyKills', target: 300 },
+
+        { id: 'brush_master', name: '[스침의 달인]', color: '#a3e635', glow: false, desc: '누적 니어미스 150회', stat: 'nearMisses', target: 150 },
+        { id: 'paper_thin', name: '[종이 한 장]', color: '#bef264', glow: true, desc: '누적 니어미스 500회', stat: 'nearMisses', target: 500 },
+        { id: 'supply_troop', name: '[보급병]', color: '#6ee7b7', glow: false, desc: '아이템 누적 30개 획득', stat: 'totalItems', target: 30 },
+        { id: 'jammer_agent', name: '[재머 요원]', color: '#34d399', glow: false, desc: 'EMP 누적 20개 획득', stat: 'empPicked', target: 20 },
+        { id: 'cheetah', name: '[치타]', color: '#fde047', glow: false, desc: '스피드 부스터 누적 20개 획득', stat: 'speedPicked', target: 20 },
+
+        { id: 'deco_rookie', name: '[꾸미기 입문]', color: '#f9a8d4', glow: false, desc: '스킨·잔상 총 4개 수집', special: 'collect4', target: 4 },
+        { id: 'fashion_leader', name: '[패션 리더]', color: '#f472b6', glow: true, desc: '스킨·잔상 총 15개 수집', special: 'collect15', target: 15 },
+        { id: 'ace_candidate', name: '[에이스 후보]', color: '#93c5fd', glow: false, desc: '일반 채널 10,000점 돌파', stat: 'bestNormalScore', target: 10000 },
+        { id: 'overload_survivor', name: '[과부하 생존자]', color: '#e879f9', glow: false, desc: '과부하 채널 10,000점 돌파', stat: 'bestHardScore', target: 10000 }
       ];
       const TITLE_MAP = Object.fromEntries(TITLES.map(t => [t.id, t]));
 
@@ -626,15 +663,18 @@
             return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewTrailId === tr.id ? 'previewing' : ''}" data-preview="trail" data-id="${tr.id}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
           }).join('');
         } else {
-          // Auto-unlock collect8 if already met
+          // Auto-unlock collection milestones
           const colCount = profile.ownedSkins.length + profile.ownedTrails.length;
-          if (colCount >= 8 && !profile.ownedTitles.includes('neon_collector')) {
-            profile.ownedTitles.push('neon_collector');
-            saveProfile();
-          }
+          let unlockedAny = false;
+          if (colCount >= 4 && !profile.ownedTitles.includes('deco_rookie')) { profile.ownedTitles.push('deco_rookie'); unlockedAny = true; }
+          if (colCount >= 8 && !profile.ownedTitles.includes('neon_collector')) { profile.ownedTitles.push('neon_collector'); unlockedAny = true; }
+          if (colCount >= 15 && !profile.ownedTitles.includes('fashion_leader')) { profile.ownedTitles.push('fashion_leader'); unlockedAny = true; }
+          if (unlockedAny) saveProfile();
           const getPct = (t) => {
             if (t.stat) return Math.min(100, Math.round((Math.min(t.target, Math.floor(profile.stats[t.stat] || 0)) / t.target) * 100));
-            if (t.special === 'collect8') return Math.min(100, Math.round((Math.min(8, colCount) / 8) * 100));
+            if (t.special === 'collect4' || t.special === 'collect8' || t.special === 'collect15') {
+              return Math.min(100, Math.round((Math.min(t.target, colCount) / t.target) * 100));
+            }
             if (t.special === 'legend') return Math.min(100, Math.max(Math.round((profile.stats.dailyTop1 / 3) * 100), profile.stats.weeklyTop1 >= 1 ? 100 : 0));
             return 0;
           };
@@ -649,10 +689,10 @@
               const cur = Math.min(t.target, Math.floor(profile.stats[t.stat] || 0));
               const pct = Math.min(100, Math.round((cur / t.target) * 100));
               progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur.toLocaleString()} / ${t.target.toLocaleString()} (${pct}%)</div>`;
-            } else if (!owned && t.special === 'collect8') {
-              const cur = Math.min(8, colCount);
-              const pct = Math.min(100, Math.round((cur / 8) * 100));
-              progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur} / 8 (${pct}%)</div>`;
+            } else if (!owned && (t.special === 'collect4' || t.special === 'collect8' || t.special === 'collect15')) {
+              const cur = Math.min(t.target, colCount);
+              const pct = Math.min(100, Math.round((cur / t.target) * 100));
+              progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur} / ${t.target} (${pct}%)</div>`;
             } else if (!owned && t.special === 'legend') {
               progHtml = `<div class="cos-desc">오늘 1위 ${profile.stats.dailyTop1}/3 · 주간 1위 ${profile.stats.weeklyTop1}/1</div>`;
             }
@@ -2148,6 +2188,66 @@
               ctx.fillStyle = '#22d3ee'; ctx.fillRect(-w/2 + off - jitter * 0.4, -h/2 + 3, w, h);
               ctx.fillStyle = '#a855f7'; ctx.fillRect(-w/2 + jitter, -h/2, w * 0.5, h * 0.9);
               ctx.fillStyle = '#facc15'; ctx.fillRect(w * 0.15 - jitter * 0.6, h * 0.7, 5, 5);
+            } else if (tf.kind === 'frost') {
+              ctx.rotate(tf.angle + (1 - a) * 1.4);
+              ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.6;
+              for (let k = 0; k < 3; k++) {
+                ctx.rotate(Math.PI / 3);
+                ctx.beginPath(); ctx.moveTo(-tf.size, 0); ctx.lineTo(tf.size, 0); ctx.stroke();
+              }
+            } else if (tf.kind === 'sand') {
+              ctx.globalAlpha = a * 0.65;
+              ctx.fillStyle = '#d97706';
+              ctx.beginPath(); ctx.arc(0, 0, tf.size * (1.2 - a * 0.35), 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fde68a';
+              ctx.beginPath(); ctx.arc(2, -1, tf.size * 0.38, 0, Math.PI * 2); ctx.fill();
+            } else if (tf.kind === 'pulse') {
+              ctx.rotate(tf.angle);
+              ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(-14, 0); ctx.lineTo(-6, 0); ctx.lineTo(-2, -11); ctx.lineTo(3, 9); ctx.lineTo(7, -3); ctx.lineTo(14, 0);
+              ctx.stroke();
+            } else if (tf.kind === 'blade') {
+              ctx.rotate(tf.angle);
+              ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3.2 * a;
+              ctx.beginPath(); ctx.arc(-4, 0, tf.size, -0.95, 0.95); ctx.stroke();
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8 * a;
+              ctx.beginPath(); ctx.arc(-8, 0, tf.size * 0.9, -0.8, 0.8); ctx.stroke();
+            } else if (tf.kind === 'toxic_smoke') {
+              ctx.globalAlpha = a * 0.55;
+              const r = tf.size * (1.5 - a * 0.5);
+              ctx.fillStyle = '#16a34a';
+              ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#86efac'; ctx.lineWidth = 1.3;
+              ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+            } else if (tf.kind === 'sakura') {
+              ctx.rotate(tf.angle + (1 - a) * 3.8);
+              ctx.fillStyle = '#f472b6';
+              ctx.beginPath(); ctx.ellipse(0, 0, tf.size, tf.size * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fce7f3';
+              ctx.beginPath(); ctx.ellipse(-1, -1, tf.size * 0.5, tf.size * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+            } else if (tf.kind === 'matrix') {
+              ctx.fillStyle = '#22c55e';
+              ctx.fillRect(-1.8, -tf.size * 0.5, 3.6, tf.size);
+              ctx.fillStyle = '#bbf7d0';
+              ctx.fillRect(-1.8, tf.size * 0.25, 3.6, 3.6);
+            } else if (tf.kind === 'starlight') {
+              ctx.rotate(tf.angle + (1 - a) * 1.5);
+              ctx.fillStyle = tf.color;
+              ctx.beginPath();
+              for (let i = 0; i < 8; i++) {
+                const rad = i % 2 === 0 ? tf.size : tf.size * 0.3;
+                const ang = (i * Math.PI) / 4;
+                if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+              }
+              ctx.closePath(); ctx.fill();
+            } else if (tf.kind === 'gold_dragon') {
+              ctx.rotate(tf.angle);
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath(); ctx.ellipse(0, Math.sin(radarAngle * 14 + tf.seed) * 4, tf.size * 1.4, tf.size * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath(); ctx.arc(tf.size * 0.4, Math.sin(radarAngle * 14 + tf.seed) * 4, 2.2, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
           }
@@ -2192,6 +2292,42 @@
               } else if (trailId === 'glitch') {
                 if (Math.random() < 0.85) {
                   trailFx.push({ kind: 'glitch', x: px + (Math.random() - 0.5) * 20, y: py + (Math.random() - 0.5) * 18, w: 20 + Math.random() * 18, h: 3.5 + Math.random() * 4.5, off: 6 + Math.random() * 7, seed: Math.random() * 100, life: 0.92, maxLife: 0.92 });
+                }
+              } else if (trailId === 'frost') {
+                if (Math.random() < 0.85) {
+                  trailFx.push({ kind: 'frost', x: px + (Math.random() - 0.5) * 16, y: py + (Math.random() - 0.5) * 16, vx: Math.cos(backA) * 18, vy: Math.sin(backA) * 18, size: 4 + Math.random() * 4, angle: Math.random() * Math.PI, life: 0.8, maxLife: 0.8 });
+                }
+              } else if (trailId === 'sand') {
+                if (Math.random() < 0.9) {
+                  trailFx.push({ kind: 'sand', x: px + (Math.random() - 0.5) * 18, y: py + (Math.random() - 0.5) * 18, vx: Math.cos(backA) * 35 + (Math.random() - 0.5) * 22, vy: Math.sin(backA) * 35 + (Math.random() - 0.5) * 22, size: 4 + Math.random() * 6, life: 0.72, maxLife: 0.72 });
+                }
+              } else if (trailId === 'pulse') {
+                if (Math.random() < 0.8) {
+                  trailFx.push({ kind: 'pulse', x: px, y: py, angle: pa, seed: Math.random() * 10, life: 0.82, maxLife: 0.82 });
+                }
+              } else if (trailId === 'blade') {
+                if (Math.random() < 0.7) {
+                  trailFx.push({ kind: 'blade', x: px, y: py, angle: pa, size: 15 + Math.random() * 8, life: 0.65, maxLife: 0.65 });
+                }
+              } else if (trailId === 'toxic_smoke') {
+                if (Math.random() < 0.78) {
+                  trailFx.push({ kind: 'toxic_smoke', x: px + (Math.random() - 0.5) * 16, y: py + (Math.random() - 0.5) * 16, vx: Math.cos(backA) * 18, vy: Math.sin(backA) * 18, size: 6 + Math.random() * 7, life: 0.95, maxLife: 0.95 });
+                }
+              } else if (trailId === 'sakura') {
+                if (Math.random() < 0.85) {
+                  trailFx.push({ kind: 'sakura', x: px + (Math.random() - 0.5) * 18, y: py + (Math.random() - 0.5) * 18, vx: Math.cos(backA) * 24 + (Math.random() - 0.5) * 24, vy: Math.sin(backA) * 24 + (Math.random() - 0.5) * 24, angle: Math.random() * Math.PI * 2, size: 4.5 + Math.random() * 3.5, life: 1.0, maxLife: 1.0 });
+                }
+              } else if (trailId === 'matrix') {
+                if (Math.random() < 0.85) {
+                  trailFx.push({ kind: 'matrix', x: px + (Math.random() - 0.5) * 18, y: py + (Math.random() - 0.5) * 10, vy: 28 + Math.random() * 24, size: 10 + Math.random() * 12, life: 0.9, maxLife: 0.9 });
+                }
+              } else if (trailId === 'starlight') {
+                if (Math.random() < 0.88) {
+                  trailFx.push({ kind: 'starlight', x: px + (Math.random() - 0.5) * 20, y: py + (Math.random() - 0.5) * 20, angle: Math.random() * Math.PI, size: 5 + Math.random() * 5, color: Math.random() < 0.4 ? '#fde047' : (Math.random() < 0.5 ? '#c084fc' : '#818cf8'), life: 0.98, maxLife: 0.98 });
+                }
+              } else if (trailId === 'gold_dragon') {
+                if (Math.random() < 0.9) {
+                  trailFx.push({ kind: 'gold_dragon', x: px + (Math.random() - 0.5) * 12, y: py + (Math.random() - 0.5) * 12, angle: pa, seed: Math.random() * 6, size: 8 + Math.random() * 6, life: 1.05, maxLife: 1.05 });
                 }
               } else {
                 if (Math.random() < 0.75) {
@@ -2504,6 +2640,110 @@
                 pctx.fillStyle = '#22d3ee'; pctx.fillRect(gx + 4, gy + 1.5, w, 4);
                 pctx.fillStyle = '#facc15'; pctx.fillRect(gx, gy + 3, w * 0.7, 3);
               }
+            } else if (tid === 'frost') {
+              for (let k = 0; k < 8; k++) {
+                const phs = ((radarAngle * 1.7 + k * 0.125) % 1);
+                const fx = ax - 14 - phs * 170;
+                const fy = ay + Math.sin(radarAngle * 6 + k * 2) * 16;
+                pctx.save(); pctx.translate(fx, fy); pctx.rotate(radarAngle * 2 + k);
+                pctx.globalAlpha = (1 - phs) * 0.9; pctx.strokeStyle = '#e0f2fe'; pctx.lineWidth = 1.6;
+                for (let j = 0; j < 3; j++) { pctx.rotate(Math.PI / 3); pctx.beginPath(); pctx.moveTo(-6, 0); pctx.lineTo(6, 0); pctx.stroke(); }
+                pctx.restore();
+              }
+            } else if (tid === 'sand') {
+              for (let k = 0; k < 12; k++) {
+                const phs = ((radarAngle * 2.2 + k * 0.083) % 1);
+                const sx = ax - 12 - phs * 175;
+                const sy = ay + Math.sin(radarAngle * 8 + k * 1.4) * 18;
+                pctx.globalAlpha = (1 - phs) * 0.72;
+                pctx.fillStyle = k % 2 === 0 ? '#d97706' : '#fde68a';
+                pctx.beginPath(); pctx.arc(sx, sy, 4 + phs * 7, 0, Math.PI * 2); pctx.fill();
+              }
+            } else if (tid === 'pulse') {
+              pctx.strokeStyle = '#f472b6'; pctx.lineWidth = 2.6;
+              pctx.beginPath();
+              for (let x = 0; x <= 180; x += 6) {
+                const px2 = ax - 14 - x;
+                const wave = ((x + radarAngle * 220) % 48);
+                let dy = 0;
+                if (wave > 14 && wave < 20) dy = -16;
+                else if (wave >= 20 && wave < 26) dy = 14;
+                else if (wave >= 26 && wave < 32) dy = -6;
+                pctx.globalAlpha = Math.max(0.15, 1 - x / 185);
+                if (x === 0) pctx.moveTo(px2, ay + dy); else pctx.lineTo(px2, ay + dy);
+              }
+              pctx.stroke();
+            } else if (tid === 'blade') {
+              for (let k = 0; k < 4; k++) {
+                const phs = ((radarAngle * 2.2 + k * 0.25) % 1);
+                const bx = ax - 14 - phs * 165;
+                pctx.save(); pctx.translate(bx, ay); pctx.globalAlpha = (1 - phs) * 0.92;
+                pctx.strokeStyle = '#f8fafc'; pctx.lineWidth = 3.2;
+                pctx.beginPath(); pctx.arc(-6, 0, 18, -0.95, 0.95); pctx.stroke();
+                pctx.strokeStyle = '#38bdf8'; pctx.lineWidth = 1.8;
+                pctx.beginPath(); pctx.arc(-11, 0, 15, -0.8, 0.8); pctx.stroke();
+                pctx.restore();
+              }
+            } else if (tid === 'toxic_smoke') {
+              for (let k = 0; k < 8; k++) {
+                const phs = ((radarAngle * 1.5 + k * 0.125) % 1);
+                const tx = ax - 14 - phs * 170;
+                const ty = ay + Math.sin(radarAngle * 7 + k * 1.8) * 14;
+                pctx.globalAlpha = (1 - phs) * 0.6;
+                pctx.fillStyle = '#16a34a';
+                pctx.beginPath(); pctx.arc(tx, ty, 7 + phs * 11, 0, Math.PI * 2); pctx.fill();
+                pctx.strokeStyle = '#86efac'; pctx.lineWidth = 1.4;
+                pctx.beginPath(); pctx.arc(tx, ty, 5 + phs * 8, 0, Math.PI * 2); pctx.stroke();
+              }
+            } else if (tid === 'sakura') {
+              for (let k = 0; k < 9; k++) {
+                const phs = ((radarAngle * 1.6 + k * 0.11) % 1);
+                const px2 = ax - 14 - phs * 175;
+                const py2 = ay + Math.sin(radarAngle * 6 + k * 2.1) * 19;
+                pctx.save(); pctx.translate(px2, py2); pctx.rotate(radarAngle * 4 + k);
+                pctx.globalAlpha = (1 - phs) * 0.92;
+                pctx.fillStyle = '#f472b6'; pctx.beginPath(); pctx.ellipse(0, 0, 6.5, 3.3, 0, 0, Math.PI * 2); pctx.fill();
+                pctx.fillStyle = '#fce7f3'; pctx.beginPath(); pctx.ellipse(-1.5, -1, 3, 1.5, 0, 0, Math.PI * 2); pctx.fill();
+                pctx.restore();
+              }
+            } else if (tid === 'matrix') {
+              for (let k = 0; k < 10; k++) {
+                const phs = ((radarAngle * 2.2 + k * 0.1) % 1);
+                const mx = ax - 16 - phs * 175;
+                const my = ay - 22 + ((radarAngle * 90 + k * 19) % 44);
+                pctx.globalAlpha = (1 - phs) * 0.9;
+                pctx.fillStyle = '#22c55e'; pctx.fillRect(mx, my, 4, 15);
+                pctx.fillStyle = '#bbf7d0'; pctx.fillRect(mx, my + 12, 4, 4);
+              }
+            } else if (tid === 'starlight') {
+              for (let k = 0; k < 8; k++) {
+                const phs = ((radarAngle * 1.8 + k * 0.125) % 1);
+                const sx = ax - 14 - phs * 175;
+                const sy = ay + Math.sin(radarAngle * 7 + k * 2.2) * 18;
+                pctx.save(); pctx.translate(sx, sy); pctx.rotate(radarAngle * 3 + k);
+                pctx.globalAlpha = (1 - phs) * 0.95;
+                pctx.fillStyle = k % 3 === 0 ? '#fde047' : (k % 2 === 0 ? '#c084fc' : '#818cf8');
+                pctx.beginPath();
+                for (let i = 0; i < 8; i++) {
+                  const rad = i % 2 === 0 ? 8.5 : 2.6;
+                  const ang = (i * Math.PI) / 4;
+                  if (i === 0) pctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad); else pctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                }
+                pctx.closePath(); pctx.fill(); pctx.restore();
+              }
+            } else if (tid === 'gold_dragon') {
+              pctx.save(); pctx.lineCap = 'round';
+              pctx.strokeStyle = '#b45309'; pctx.lineWidth = 10; pctx.globalAlpha = 0.55;
+              pctx.beginPath();
+              for (let x = 0; x <= 175; x += 8) {
+                const px2 = ax - 12 - x;
+                const py2 = ay + Math.sin(radarAngle * 10 - x * 0.06) * 14;
+                if (x === 0) pctx.moveTo(px2, py2); else pctx.lineTo(px2, py2);
+              }
+              pctx.stroke();
+              pctx.strokeStyle = '#fbbf24'; pctx.lineWidth = 5; pctx.globalAlpha = 0.9; pctx.stroke();
+              pctx.strokeStyle = '#fef08a'; pctx.lineWidth = 2; pctx.globalAlpha = 0.95; pctx.stroke();
+              pctx.restore();
             } else {
               for (let k = 0; k < 7; k++) {
                 const phs = ((radarAngle * 2.4 + k * 0.14) % 1);

@@ -23,14 +23,18 @@ const CHANNEL_PRESETS = {
 const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
 
 const VALID_SKINS = new Set(['default', 'arctic', 'desert', 'cyber', 'crimson', 'gold', 'forest', 'navy', 'hazard', 'toxic', 'cobalt', 'inferno', 'phantom', 'plasma', 'obsidian']);
-const VALID_TRAILS = new Set(['standard', 'cyan', 'emerald', 'amber', 'violet', 'glitch']);
+const VALID_TRAILS = new Set(['standard', 'cyan', 'frost', 'sand', 'emerald', 'pulse', 'blade', 'amber', 'toxic_smoke', 'violet', 'sakura', 'matrix', 'starlight', 'glitch', 'gold_dragon']);
 const VALID_TITLE_IDS = new Set([
   'rookie', 'first_surv', 'dodge_instinct',
   'drone_hunter', 'blast_architect', 'chain_master', 'boom_mania', 'chain_god', 'hexa_killer',
   'steel_nerve', 'veteran', 'immortal', 'wave_breaker', 'score_maker', 'overkill_ace',
   'emp_master', 'time_stopper', 'iron_wall', 'invincible_shield', 'speed_freak', 'nearmiss_pro',
   'brave_heart', 'overload_lord', 'shadow_agent', 'neon_collector', 'gold_guardian',
-  'top_ten', 'podium_hunter', 'weekly_champ', 'legend_pilot'
+  'top_ten', 'podium_hunter', 'weekly_champ', 'legend_pilot',
+  'warmup', 'regular_agent', 'channel_keeper', 'surv_30', 'surv_60', 'passion_pilot',
+  'novice_hunter', 'drone_slayer', 'chain_rookie', 'armor_breaker', 'hexa_predator',
+  'brush_master', 'paper_thin', 'supply_troop', 'jammer_agent', 'cheetah',
+  'deco_rookie', 'fashion_leader', 'ace_candidate', 'overload_survivor'
 ]);
 const sanitizeSkin = (v) => (VALID_SKINS.has(v) ? v : 'default');
 const sanitizeTrail = (v) => (VALID_TRAILS.has(v) ? v : 'standard');
