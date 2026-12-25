@@ -413,10 +413,33 @@ function spawnDroneInChannel(ch, typeOverride = null) {
   if (alivePlayers.length === 0) return;
 
   const target = alivePlayers[Math.floor(Math.random() * alivePlayers.length)];
-  const margin = 420 + Math.random() * 140;
-  const a = Math.random() * Math.PI * 2;
-  const x = Math.max(28, Math.min(WORLD_W - 28, target.x + Math.cos(a) * margin));
-  const y = Math.max(28, Math.min(WORLD_H - 28, target.y + Math.sin(a) * margin));
+  const MIN_SAFE_DIST = 400;
+  let x = 28, y = 28, bestMinDist = -1;
+  for (let attempt = 0; attempt < 28; attempt++) {
+    let cx, cy;
+    if (attempt < 16) {
+      const margin = 440 + Math.random() * 200;
+      const a = Math.random() * Math.PI * 2;
+      cx = target.x + Math.cos(a) * margin;
+      cy = target.y + Math.sin(a) * margin;
+      // Reject off-arena coordinates instead of clamping right next to a corner player!
+      if (cx < 32 || cx > WORLD_W - 32 || cy < 32 || cy > WORLD_H - 32) continue;
+    } else {
+      cx = 36 + Math.random() * (WORLD_W - 72);
+      cy = 36 + Math.random() * (WORLD_H - 72);
+    }
+    let minD = Infinity;
+    for (const p of alivePlayers) {
+      const dist = Math.hypot(p.x - cx, p.y - cy);
+      if (dist < minD) minD = dist;
+    }
+    if (minD > bestMinDist) {
+      bestMinDist = minD;
+      x = cx;
+      y = cy;
+    }
+    if (minD >= MIN_SAFE_DIST) break;
+  }
 
   let type = typeOverride;
   if (!type) {
@@ -448,6 +471,7 @@ function spawnDroneInChannel(ch, typeOverride = null) {
     fuseTime: d.fuseTime,
     fuse: 0,
     armed: false,
+    spawnGrace: 0.45,
     blastRadius: d.blastRadius,
     scoreVal: d.scoreVal,
     nearMissedBy: new Set(),
@@ -825,7 +849,8 @@ function stepChannel(ch) {
       const diff = normalizeAngle(targetA - d.angle);
       const maxTurn = d.turnRate * empFactor * DT;
       d.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
-      if (minDist < d.armDist) {
+      if ((d.spawnGrace || 0) > 0) d.spawnGrace -= DT;
+      if ((d.spawnGrace || 0) <= 0 && minDist < d.armDist) {
         d.armed = true;
         d.fuse = d.fuseTime;
         ch.events.push({ kind: 'arm', x: d.x, y: d.y });
