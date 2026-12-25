@@ -179,6 +179,12 @@
     .title-badge-chip { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid currentColor; background: rgba(2,6,23,0.65); }
     .over-reward { margin: 8px 0 12px; padding: 9px 11px; border-radius: 10px; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.32); font-size: 12px; color: #fde68a; text-align: left; }
     .over-unlocks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+    .locker-preview-wrap { position: relative; width: 100%; height: 108px; margin-bottom: 10px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(56,189,248,0.35); background: radial-gradient(circle at 60% 50%, #1e293b 0%, #090e1a 78%); }
+    #locker-preview-canvas { width: 100%; height: 100%; display: block; }
+    .locker-preview-label { position: absolute; left: 9px; bottom: 7px; font-size: 11px; font-weight: 800; color: #e2e8f0; background: rgba(2,6,23,0.68); border: 1px solid rgba(148,163,184,0.22); border-radius: 7px; padding: 2px 8px; pointer-events: none; }
+    .locker-preview-hint { position: absolute; right: 9px; bottom: 7px; font-size: 10px; color: rgba(148,163,184,0.85); pointer-events: none; }
+    .cos-card.previewing { border-color: rgba(56,189,248,0.85); box-shadow: 0 0 0 1px rgba(56,189,248,0.45) inset; }
+    .cos-card { cursor: pointer; }
     #chat-widget { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 16; display: none; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
     #chat-toggle { position: relative; pointer-events: auto; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.42); background: rgba(15,23,42,0.48); color: #e2e8f0; font-size: 11.5px; font-weight: 800; cursor: pointer; backdrop-filter: blur(4px); }
     #chat-unread { display: none; position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 9.5px; font-weight: 800; line-height: 15px; text-align: center; }
@@ -366,7 +372,12 @@
           <h1 style="margin:0;font-size:20px;">장비 · 상점</h1>
           <span style="font-size:12.5px;font-weight:800;color:#fde68a;">⚙ <span id="locker-scrap">0</span></span>
         </div>
-        <p class="subtitle" style="margin-bottom:10px;">능력치 변화 없는 꾸미기 전용 · 실시간 채널에 그대로 표시</p>
+        <p class="subtitle" style="margin-bottom:8px;">카드를 눌러 구매 전에 실시간으로 미리보기</p>
+        <div class="locker-preview-wrap">
+          <canvas id="locker-preview-canvas" width="400" height="108"></canvas>
+          <div class="locker-preview-label" id="locker-preview-label">기본 요원 · 스탠다드</div>
+          <div class="locker-preview-hint">실시간 미리보기</div>
+        </div>
         <div class="locker-tabs">
           <button type="button" class="locker-tab active" data-ltab="skins">스킨 (15)</button>
           <button type="button" class="locker-tab" data-ltab="trails">잔상 (6)</button>
@@ -398,7 +409,7 @@
     (() => {
       const WORLD_W = 1920, WORLD_H = 1280;
       const canvas = document.getElementById('game-canvas');
-      const ctx = canvas.getContext('2d');
+      let ctx = canvas.getContext('2d');
       let width = window.innerWidth, height = window.innerHeight, viewScale = 1;
       const camera = { x: WORLD_W / 2, y: WORLD_H / 2 };
 
@@ -539,7 +550,17 @@
         return newly;
       }
       let activeLockerTab = 'skins';
+      let previewSkinId = profile.skin || 'default';
+      let previewTrailId = profile.trail || 'standard';
+      function updatePreviewLabel() {
+        const lbl = document.getElementById('locker-preview-label');
+        if (!lbl) return;
+        const sk = SKIN_MAP[previewSkinId] || SKIN_MAP.default;
+        const tr = TRAIL_MAP[previewTrailId] || TRAIL_MAP.standard;
+        lbl.textContent = `${sk.name} · ${tr.name}`;
+      }
       function renderLocker() {
+        updatePreviewLabel();
         updateProfileBadges();
         const grid = document.getElementById('locker-grid');
         if (!grid) return;
@@ -555,7 +576,7 @@
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-skin" data-id="${s.id}">장착</button>`
                 : `<button type="button" class="cos-btn buy" data-act="buy-skin" data-id="${s.id}" ${profile.scrap < s.cost ? 'disabled' : ''}>⚙ ${s.cost.toLocaleString()}</button>`;
-            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="cos-name">${s.name}</span><span class="cos-swatch" style="background:${s.body};box-shadow:0 0 0 2px ${sw} inset;"></span></div><div class="cos-desc">${s.desc}</div>${btn}</div>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewSkinId === s.id ? 'previewing' : ''}" data-preview="skin" data-id="${s.id}"><div class="cos-head"><span class="cos-name">${s.name}</span><span class="cos-swatch" style="background:${s.body};box-shadow:0 0 0 2px ${sw} inset;"></span></div><div class="cos-desc">${s.desc}</div>${btn}</div>`;
           }).join('');
         } else if (activeLockerTab === 'trails') {
           html = TRAILS.map(tr => {
@@ -567,7 +588,7 @@
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-trail" data-id="${tr.id}">장착</button>`
                 : `<button type="button" class="cos-btn buy" data-act="buy-trail" data-id="${tr.id}" ${profile.scrap < tr.cost ? 'disabled' : ''}>⚙ ${tr.cost.toLocaleString()}</button>`;
-            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewTrailId === tr.id ? 'previewing' : ''}" data-preview="trail" data-id="${tr.id}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
           }).join('');
         } else {
           html = TITLES.map(t => {
@@ -1172,7 +1193,12 @@
         t.classList.add('active'); rankTab = t.dataset.tab; renderSideRank(true);
       }));
       document.getElementById('btn-home-rank').addEventListener('click', () => { renderModalRank(); document.getElementById('overlay-ranking').classList.remove('hidden'); });
-      document.getElementById('btn-home-locker').addEventListener('click', () => { renderLocker(); document.getElementById('overlay-locker').classList.remove('hidden'); });
+      document.getElementById('btn-home-locker').addEventListener('click', () => {
+        previewSkinId = profile.skin || 'default';
+        previewTrailId = profile.trail || 'standard';
+        renderLocker();
+        document.getElementById('overlay-locker').classList.remove('hidden');
+      });
       document.getElementById('btn-close-locker').addEventListener('click', () => document.getElementById('overlay-locker').classList.add('hidden'));
       document.querySelectorAll('.locker-tab').forEach(btn => btn.addEventListener('click', () => {
         activeLockerTab = btn.dataset.ltab;
@@ -1181,7 +1207,15 @@
       }));
       document.getElementById('locker-grid').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-act]');
-        if (!b || b.disabled) return;
+        if (!b) {
+          const card = e.target.closest('.cos-card[data-preview]');
+          if (!card) return;
+          if (card.dataset.preview === 'skin') previewSkinId = card.dataset.id;
+          else if (card.dataset.preview === 'trail') previewTrailId = card.dataset.id;
+          renderLocker();
+          return;
+        }
+        if (b.disabled) return;
         const act = b.dataset.act, id = b.dataset.id;
         if (act === 'buy-skin') {
           const item = SKIN_MAP[id];
@@ -1205,6 +1239,8 @@
         } else if (act === 'eq-title') {
           if (profile.ownedTitles.includes(id)) profile.title = id;
         }
+        previewSkinId = profile.skin || 'default';
+        previewTrailId = profile.trail || 'standard';
         saveProfile();
         if (socket && socket.connected) socket.emit('setCosmetic', { skin: profile.skin, trail: profile.trail, title: profile.title });
         renderLocker();
@@ -2286,6 +2322,134 @@
         }
         if (pActive && inGame) { ctx.save(); ctx.strokeStyle = 'rgba(56,189,248,0.4)'; ctx.beginPath(); ctx.arc(jOrig.x, jOrig.y, 50, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = 'rgba(56,189,248,0.7)'; ctx.beginPath(); ctx.arc(jCurr.x, jCurr.y, 19, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
         ctx.restore();
+
+        // Live locker preview canvas (only rendered while locker modal is open)
+        const lockerEl = document.getElementById('overlay-locker');
+        if (lockerEl && !lockerEl.classList.contains('hidden')) {
+          const pc = document.getElementById('locker-preview-canvas');
+          if (pc) {
+            const pctx = pc.getContext('2d');
+            const pw = pc.width, ph = pc.height;
+            pctx.clearRect(0, 0, pw, ph);
+            // Subtle scrolling tactical grid background
+            const gxOff = (radarAngle * 140) % 28;
+            pctx.strokeStyle = 'rgba(56,189,248,0.11)';
+            pctx.lineWidth = 1;
+            for (let gx = -gxOff; gx < pw; gx += 28) {
+              pctx.beginPath(); pctx.moveTo(gx, 0); pctx.lineTo(gx, ph); pctx.stroke();
+            }
+            for (let gy = 20; gy < ph; gy += 28) {
+              pctx.beginPath(); pctx.moveTo(0, gy); pctx.lineTo(pw, gy); pctx.stroke();
+            }
+            const ax = pw * 0.64;
+            const ay = ph * 0.46 + Math.sin(radarAngle * 3.2) * 3;
+            const tid = previewTrailId || 'standard';
+            const sk = SKIN_MAP[previewSkinId] || SKIN_MAP.default;
+
+            // Animated trail behind operative
+            pctx.save();
+            if (tid === 'cyan') {
+              for (let k = 0; k < 2; k++) {
+                pctx.strokeStyle = k === 0 ? '#22d3ee' : '#e0f2fe';
+                pctx.lineWidth = k === 0 ? 3.2 : 1.5;
+                pctx.globalAlpha = k === 0 ? 0.8 : 0.95;
+                pctx.beginPath();
+                pctx.moveTo(ax - 12, ay + (k - 0.5) * 8);
+                for (let s = 1; s <= 7; s++) {
+                  const jx = ax - 12 - s * 26;
+                  const jy = ay + Math.sin(radarAngle * 24 + s * 2.3 + k * 2) * (k === 0 ? 11 : 7);
+                  pctx.lineTo(jx, jy);
+                }
+                pctx.stroke();
+              }
+            } else if (tid === 'emerald') {
+              for (let k = 0; k < 5; k++) {
+                const phs = ((radarAngle * 1.9 + k * 0.2) % 1);
+                const rx = ax - 18 - phs * 175;
+                const rad = 8 + phs * 22;
+                pctx.save();
+                pctx.translate(rx, ay);
+                pctx.rotate(radarAngle * 2 + k);
+                pctx.globalAlpha = (1 - phs) * 0.85;
+                pctx.strokeStyle = k % 2 === 0 ? '#10b981' : '#6ee7b7';
+                pctx.lineWidth = 2;
+                pctx.beginPath();
+                for (let i = 0; i < 6; i++) {
+                  const a = (i * Math.PI) / 3;
+                  if (i === 0) pctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                  else pctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                }
+                pctx.closePath(); pctx.stroke();
+                pctx.restore();
+              }
+            } else if (tid === 'amber') {
+              for (let k = 0; k < 10; k++) {
+                const phs = ((radarAngle * 2.8 + k * 0.1) % 1);
+                const fx = ax - 14 - phs * 170;
+                const fy = ay + Math.sin(radarAngle * 12 + k * 1.7) * 14 * (1 - phs * 0.3);
+                const sz = (1 - phs) * 14 + 4;
+                pctx.globalAlpha = (1 - phs) * 0.9;
+                pctx.fillStyle = k % 3 === 0 ? '#fde047' : (k % 2 === 0 ? '#f97316' : '#ef4444');
+                pctx.beginPath();
+                pctx.moveTo(fx + sz, fy);
+                pctx.lineTo(fx - sz * 1.4, fy - sz * 0.45);
+                pctx.lineTo(fx - sz * 1.4, fy + sz * 0.45);
+                pctx.closePath(); pctx.fill();
+              }
+            } else if (tid === 'violet') {
+              for (let k = 4; k >= 1; k--) {
+                const gx = ax - k * 38;
+                pctx.save();
+                pctx.globalAlpha = (0.55 - k * 0.1);
+                pctx.translate(gx, ay);
+                pctx.scale(1.65, 1.65);
+                pctx.fillStyle = '#a855f7';
+                pctx.strokeStyle = '#e879f9';
+                pctx.lineWidth = 1.1;
+                pctx.beginPath(); pctx.arc(0, 0, 8, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+                pctx.beginPath(); pctx.roundRect(-6, -11, 12, 22, 5); pctx.fill(); pctx.stroke();
+                pctx.restore();
+              }
+            } else if (tid === 'glitch') {
+              for (let k = 0; k < 7; k++) {
+                const phs = ((radarAngle * 2.5 + k * 0.14) % 1);
+                const gx = ax - 18 - phs * 185;
+                const gy = ay + Math.sin(k * 7.3 + Math.floor(radarAngle * 14)) * 16;
+                const w = 22 + (k % 3) * 10;
+                pctx.globalAlpha = (1 - phs) * 0.85;
+                pctx.fillStyle = '#f43f5e'; pctx.fillRect(gx - 5, gy, w, 4);
+                pctx.fillStyle = '#22d3ee'; pctx.fillRect(gx + 4, gy + 1.5, w, 4);
+                pctx.fillStyle = '#facc15'; pctx.fillRect(gx, gy + 3, w * 0.7, 3);
+              }
+            } else {
+              for (let k = 0; k < 7; k++) {
+                const phs = ((radarAngle * 2.4 + k * 0.14) % 1);
+                const sx = ax - 14 - phs * 165;
+                const sy = ay + Math.sin(k * 2.4) * 12;
+                pctx.globalAlpha = (1 - phs) * 0.8;
+                pctx.strokeStyle = k % 2 === 0 ? '#e0f2fe' : '#7dd3fc';
+                pctx.lineWidth = 2.4;
+                pctx.beginPath(); pctx.moveTo(sx, sy); pctx.lineTo(sx - 22, sy); pctx.stroke();
+              }
+            }
+            pctx.restore();
+
+            // Draw actual operative sprite at 1.95x scale using real drawAgent
+            pctx.save();
+            pctx.translate(ax, ay);
+            pctx.scale(1.95, 1.95);
+            const savedCtx = ctx;
+            try {
+              // Temporarily redirect drawAgent to preview canvas
+              ctx = pctx;
+              drawAgent(0, '#38bdf8', true, false, sk.id, true);
+            } finally {
+              ctx = savedCtx;
+            }
+            pctx.restore();
+          }
+        }
+
         requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
