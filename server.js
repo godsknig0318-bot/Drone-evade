@@ -495,18 +495,13 @@ function damagePlayer(ch, p) {
     return;
   }
   if (p.hasRevivePass && !p.reviveUsed) {
+    p.alive = false;
     p.reviveUsed = true;
-    p.invulnTime = 3.0;
+    p.respawnTimer = 1.6;
+    p.vx = 0; p.vy = 0; p.ix = 0; p.iy = 0;
+    p.dashTime = 0;
     consumePassUseIfCapped(p.clientId);
-    ch.events.push({ kind: 'revive', id: p.id, name: p.name, x: p.x, y: p.y });
-    for (const d of ch.drones) {
-      const dx = d.x - p.x, dy = d.y - p.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      if (dist < 240) {
-        d.x = Math.max(24, Math.min(WORLD_W - 24, d.x + (dx / dist) * 145));
-        d.y = Math.max(24, Math.min(WORLD_H - 24, d.y + (dy / dist) * 145));
-      }
-    }
+    ch.events.push({ kind: 'respawnStart', id: p.id, name: p.name, x: p.x, y: p.y, delay: 1.6 });
     return;
   }
   killPlayer(ch, p);
@@ -543,13 +538,56 @@ function killPlayer(ch, p) {
   });
 }
 
+function findSafeRespawnPoint(ch) {
+  let bestX = WORLD_W / 2, bestY = WORLD_H / 2, bestDist = -1;
+  for (let i = 0; i < 18; i++) {
+    const cx = 150 + Math.random() * (WORLD_W - 300);
+    const cy = 150 + Math.random() * (WORLD_H - 300);
+    let minD = Infinity;
+    for (const d of ch.drones) {
+      const dist = Math.hypot(d.x - cx, d.y - cy);
+      if (dist < minD) minD = dist;
+    }
+    if (ch.drones.length === 0) minD = 9999;
+    if (minD > bestDist) {
+      bestDist = minD;
+      bestX = cx;
+      bestY = cy;
+    }
+  }
+  return { x: bestX, y: bestY };
+}
+
 function stepChannel(ch) {
+  // Tick players waiting to respawn (keeps solo channel alive during death->respawn beat!)
+  let anyRespawning = false;
+  for (const p of ch.players.values()) {
+    if (!p.alive && (p.respawnTimer || 0) > 0) {
+      anyRespawning = true;
+      p.respawnTimer -= DT;
+      if (p.respawnTimer <= 0) {
+        p.respawnTimer = 0;
+        const safe = findSafeRespawnPoint(ch);
+        p.x = safe.x;
+        p.y = safe.y;
+        p.vx = 0; p.vy = 0; p.ix = 0; p.iy = 0;
+        p.alive = true;
+        p.invulnTime = 3.0;
+        ch.events.push({ kind: 'revive', id: p.id, name: p.name, x: p.x, y: p.y });
+      }
+    }
+  }
+
   const alivePlayers = [...ch.players.values()].filter(p => p.alive);
-  if (alivePlayers.length === 0) {
+  if (alivePlayers.length === 0 && !anyRespawning) {
     if (ch.drones.length > 0) ch.drones = [];
     if (ch.items.length > 0) ch.items = [];
     ch.wave = 1;
     ch.empSlowTimer = 0;
+    return;
+  }
+  if (alivePlayers.length === 0) {
+    // Channel paused briefly while sole player finishes respawn countdown
     return;
   }
 
@@ -860,6 +898,7 @@ io.on('connection', (socket) => {
       shield: 0,
       hasRevivePass: isPassActiveForClient(clientId),
       reviveUsed: false,
+      respawnTimer: 0,
       speedBoostTimer: 0,
       dashTime: 0,
       dashCooldown: 0,
