@@ -15,9 +15,12 @@ const TICK_HZ = 25;
 const DT = 1 / TICK_HZ;
 
 const CHANNEL_PRESETS = {
-  'kr-1': { id: 'kr-1', name: '채널 1 · 서울', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
-  'kr-2': { id: 'kr-2', name: '채널 2 · 부산', cap: 20, speedMult: 0.96, scoreMult: 1.0 },
-  'hard': { id: 'hard', name: '과부하 · HARD', cap: 20, speedMult: 1.18, scoreMult: 1.3 }
+  'asia-normal': { id: 'asia-normal', name: 'ASIA · NORMAL', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
+  'asia-hard':   { id: 'asia-hard',   name: 'ASIA · HARD x1.3', cap: 20, speedMult: 1.18, scoreMult: 1.3 },
+  'eu-normal':   { id: 'eu-normal',   name: 'EUROPE · NORMAL', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
+  'eu-hard':     { id: 'eu-hard',     name: 'EUROPE · HARD x1.3', cap: 20, speedMult: 1.18, scoreMult: 1.3 },
+  'na-normal':   { id: 'na-normal',   name: 'AMERICAS · NORMAL', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
+  'na-hard':     { id: 'na-hard',     name: 'AMERICAS · HARD x1.3', cap: 20, speedMult: 1.18, scoreMult: 1.3 }
 };
 
 const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
@@ -371,7 +374,7 @@ function normalizeAngle(a) {
 }
 
 function getOrCreateChannel(rawId) {
-  const id = String(rawId || 'kr-1').trim().slice(0, 16) || 'kr-1';
+  const id = String(rawId || 'asia-normal').trim().slice(0, 20) || 'asia-normal';
   if (channels.has(id)) return channels.get(id);
   const preset = CHANNEL_PRESETS[id] || {
     id,

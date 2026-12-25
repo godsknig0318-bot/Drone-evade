@@ -694,6 +694,26 @@
       .lobby-center-spacer { min-height: 90px; }
       .lobby-panel { padding: 10px 11px 9px; gap: 6px; }
     }
+
+    .mode-toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+    .mode-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.26);
+      background: rgba(6, 13, 28, 0.8); color: #94a3b8; font-size: 10.5px; font-weight: 800;
+      letter-spacing: 0.04em; cursor: pointer; transition: border-color 0.14s, background 0.14s, color 0.14s;
+    }
+    .mode-btn.active[data-mode="normal"] {
+      border-color: #22d3ee; background: rgba(6, 182, 212, 0.2); color: #f0f9ff;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.22) inset;
+    }
+    .mode-btn.active[data-mode="hard"] {
+      border-color: #f43f5e; background: rgba(244, 63, 94, 0.22); color: #ffe4e6;
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.25) inset;
+    }
+    @media (orientation: landscape) and (max-height: 559px) {
+      .mode-toggle-row { margin-top: 2px; gap: 5px; }
+      .mode-btn { padding: 4px 6px; font-size: 9px; }
+    }
   </style>
 </head>
 <body>
@@ -846,9 +866,13 @@
             <div class="lp-field">
               <span class="entry-label">접속 채널 선택</span>
               <div class="channel-list" id="channel-list">
-                <button type="button" class="channel-btn active" data-ch="kr-1"><span class="ch-name">SEOUL</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-1">0/20</span></span></button>
-                <button type="button" class="channel-btn" data-ch="kr-2"><span class="ch-name">BUSAN</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-2">0/20</span></span></button>
-                <button type="button" class="channel-btn" data-ch="hard"><span class="ch-name">OVERLOAD</span><span class="ch-meta"><span class="ch-dot hard"></span><span>x1.3 · </span><span id="ch-cnt-hard">0/20</span></span></button>
+                <button type="button" class="channel-btn active" data-ch="asia"><span class="ch-name">ASIA</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-asia">0/20</span></span></button>
+                <button type="button" class="channel-btn" data-ch="eu"><span class="ch-name">EUROPE</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-eu">0/20</span></span></button>
+                <button type="button" class="channel-btn" data-ch="na"><span class="ch-name">AMERICAS</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-na">0/20</span></span></button>
+              </div>
+              <div class="mode-toggle-row" id="mode-toggle-row">
+                <button type="button" class="mode-btn active" data-mode="normal"><span class="ch-dot"></span><span>NORMAL · x1.0</span></button>
+                <button type="button" class="mode-btn" data-mode="hard"><span class="ch-dot hard"></span><span>HARD · x1.3</span></button>
               </div>
             </div>
 
@@ -1305,8 +1329,31 @@
       };
 
       // Socket.IO connection
-      const socket = io();
-      let myId = null, inGame = false, activeChannelId = 'kr-1', rankTab = 'live', modalRankTab = 'daily', modalRankMode = 'score';
+      const REGION_SERVERS = {
+        asia: '', // 비워두면 현재 접속 서버 사용 (추후 Singapore Render URL 입력)
+        eu: '',   // 추후 Frankfurt Render URL 입력 시 실제 유럽 서버로 분리
+        na: ''    // 추후 Oregon/Virginia Render URL 입력 시 실제 북미 서버로 분리
+      };
+      function detectInitialRegion() {
+        try {
+          const saved = localStorage.getItem('drone_region');
+          if (saved === 'asia' || saved === 'eu' || saved === 'na') return saved;
+          const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').toLowerCase();
+          if (tz.startsWith('europe/') || tz.startsWith('africa/')) return 'eu';
+          if (tz.startsWith('america/') || tz.startsWith('pacific/honolulu')) return 'na';
+        } catch {}
+        return 'asia';
+      }
+      let activeRegion = detectInitialRegion();
+      let activeMode = 'normal';
+      try {
+        const sm = localStorage.getItem('drone_mode');
+        if (sm === 'normal' || sm === 'hard') activeMode = sm;
+      } catch {}
+      let latestChannelCounts = {};
+      let myId = null, inGame = false, activeChannelId = `${activeRegion}-${activeMode}`, rankTab = 'live', modalRankTab = 'daily', modalRankMode = 'score';
+      const initialServerUrl = REGION_SERVERS[activeRegion] || undefined;
+      const socket = initialServerUrl ? io(initialServerUrl) : io();
       const urlCh = new URLSearchParams(location.search).get('ch');
       if (urlCh) activeChannelId = urlCh.trim().slice(0, 16);
 
@@ -1389,11 +1436,16 @@
         });
       }
 
-      socket.on('channels', (counts) => {
-        for (const id of ['kr-1', 'kr-2', 'hard']) {
-          const span = document.getElementById(`ch-cnt-${id}`);
-          if (span && counts[id]) span.textContent = `${counts[id].online}/${counts[id].cap}`;
+      function renderChannelCounts() {
+        for (const r of ['asia', 'eu', 'na']) {
+          const span = document.getElementById(`ch-cnt-${r}`);
+          const info = latestChannelCounts[`${r}-${activeMode}`];
+          if (span) span.textContent = info ? `${info.online}/${info.cap}` : '0/20';
         }
+      }
+      socket.on('channels', (counts) => {
+        latestChannelCounts = counts || {};
+        renderChannelCounts();
       });
 
       socket.on('rankings', (data) => {
@@ -1677,7 +1729,7 @@
             profile.stats.chains3 += ev.chains3 || 0;
             profile.stats.bestTime = Math.max(profile.stats.bestTime, ev.time || 0);
             profile.stats.bestWave = Math.max(profile.stats.bestWave, ev.wave || 1);
-            if (ev.channelId === 'hard') profile.stats.bestHardScore = Math.max(profile.stats.bestHardScore, ev.score || 0);
+            if (ev.channelId === 'hard' || String(ev.channelId || '').endsWith('-hard')) profile.stats.bestHardScore = Math.max(profile.stats.bestHardScore, ev.score || 0);
             else profile.stats.bestNormalScore = Math.max(profile.stats.bestNormalScore, ev.score || 0);
             profile.stats.totalItems += ev.itemsPicked || 0;
             profile.stats.empPicked += ev.empPicked || 0;
@@ -1797,10 +1849,26 @@
       setInterval(() => sendInputNow(true), 60);
 
       // UI Events
+      function syncRegionButtons() {
+        activeChannelId = `${activeRegion}-${activeMode}`;
+        document.querySelectorAll('.channel-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.ch === activeRegion);
+        });
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.mode === activeMode);
+        });
+        renderChannelCounts();
+      }
+      syncRegionButtons();
       document.querySelectorAll('.channel-btn').forEach(btn => btn.addEventListener('click', () => {
-        document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeChannelId = btn.dataset.ch;
+        activeRegion = btn.dataset.ch;
+        try { localStorage.setItem('drone_region', activeRegion); } catch {}
+        syncRegionButtons();
+      }));
+      document.querySelectorAll('.mode-btn').forEach(btn => btn.addEventListener('click', () => {
+        activeMode = btn.dataset.mode === 'hard' ? 'hard' : 'normal';
+        try { localStorage.setItem('drone_mode', activeMode); } catch {}
+        syncRegionButtons();
       }));
       const joinChannel = () => {
         ensureAudio();
@@ -2446,7 +2514,7 @@
 
       function getCurrentMapTheme() {
         const ch = (latestState && latestState.ch) ? latestState.ch : activeChannelId;
-        return ch === 'hard' ? 'rainy' : 'desert';
+        return (ch === 'hard' || String(ch || '').endsWith('-hard')) ? 'rainy' : 'desert';
       }
 
       let last = performance.now();
@@ -3756,9 +3824,9 @@
         const ni = document.getElementById('nick-input'); if (ni) ni.placeholder = t.nickPlaceholder;
         const chLabels = document.querySelectorAll('#overlay-title .entry-label');
         if (chLabels[1]) chLabels[1].textContent = t.chLabel;
-        setTxt('.channel-btn[data-ch="kr-1"] .ch-name', t.ch1);
-        setTxt('.channel-btn[data-ch="kr-2"] .ch-name', t.ch2);
-        setTxt('.channel-btn[data-ch="hard"] .ch-name', t.ch3);
+        setTxt('.channel-btn[data-ch="asia"] .ch-name', t.ch1);
+        setTxt('.channel-btn[data-ch="eu"] .ch-name', t.ch2);
+        setTxt('.channel-btn[data-ch="na"] .ch-name', t.ch3);
         setTxt('#play-sub-txt', t.btnStart);
         setTxt('#btn-home-profile', t.btnProfile);
         setTxt('#btn-home-locker', t.btnLocker);
