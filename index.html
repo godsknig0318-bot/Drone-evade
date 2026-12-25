@@ -280,6 +280,11 @@
     .modal-rank-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; margin-bottom: 14px; text-align: left; }
     .modal-rank-row { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,0.68); font-size: 12.5px; font-variant-numeric: tabular-nums; }
     .modal-rank-wave { font-size: 11px; color: var(--muted); background: rgba(30,41,59,0.8); padding: 2px 6px; border-radius: 6px; }
+    .modal-rank-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -6px 0 10px; }
+    .modal-rank-mode { padding: 6px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.2); background: rgba(15,23,42,0.58); color: var(--muted); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .modal-rank-mode.active { border-color: #10b981; background: rgba(16,185,129,0.18); color: #6ee7b7; }
+    .modal-rank-name-wrap { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 1px; }
+    .modal-rank-title { font-size: 9.5px; font-weight: 800; line-height: 1.1; }
     @media (orientation: portrait), (orientation: landscape) {
       #bottom-controls { flex-direction: row; justify-content: flex-start; gap: 14px; }
       #dash-btn { order: -1; }
@@ -436,8 +441,8 @@
         <div class="prof-best-grid">
           <div class="prof-stat-card"><div class="lbl">최고 점수 (일반)</div><div class="val" style="color:#38bdf8;" id="prof-best-normal">0</div><div class="sub">과부하: <span id="prof-best-hard">0</span></div></div>
           <div class="prof-stat-card"><div class="lbl">최장 생존 시간</div><div class="val" style="color:#6ee7b7;" id="prof-best-time">00:00.0</div><div class="sub">최고 웨이브: W<span id="prof-best-wave">1</span></div></div>
-          <div class="prof-stat-card"><div class="lbl">오늘 랭킹</div><div class="val" style="color:#fde68a;">1위 <span id="prof-d1">0</span>회</div><div class="sub">TOP 3: <span id="prof-d3">0</span> · TOP 10: <span id="prof-d10">0</span></div></div>
-          <div class="prof-stat-card"><div class="lbl">주간 랭킹</div><div class="val" style="color:#c084fc;">1위 <span id="prof-w1">0</span>회</div><div class="sub">TOP 3: <span id="prof-w3">0</span>회</div></div>
+          <div class="prof-stat-card"><div class="lbl">일간 최종 확정 (00시 마감)</div><div class="val" style="color:#fde68a;" id="prof-d1">1위 0회</div><div class="sub">TOP 3: <span id="prof-d3">0회</span> · TOP 10: <span id="prof-d10">0회</span></div></div>
+          <div class="prof-stat-card"><div class="lbl">주간 최종 확정 (1주 마감)</div><div class="val" style="color:#c084fc;" id="prof-w1">1위 0회</div><div class="sub">TOP 3: <span id="prof-w3">0회</span></div></div>
         </div>
         <div class="prof-sec-title">누적 전적</div>
         <div class="prof-mini-grid">
@@ -474,6 +479,10 @@
         <div class="modal-rank-tabs">
           <button type="button" class="modal-rank-tab active" data-mtab="daily">오늘의 랭킹</button>
           <button type="button" class="modal-rank-tab" data-mtab="weekly">이번 주 랭킹</button>
+        </div>
+        <div class="modal-rank-modes">
+          <button type="button" class="modal-rank-mode active" data-mmode="score">점수 랭킹</button>
+          <button type="button" class="modal-rank-mode" data-mmode="time">생존 시간 랭킹</button>
         </div>
         <div class="modal-rank-list" id="modal-rank-list"></div>
         <button type="button" class="secondary-btn" id="btn-close-ranking">닫기</button>
@@ -822,7 +831,7 @@
 
       // Socket.IO connection
       const socket = io();
-      let myId = null, inGame = false, activeChannelId = 'kr-1', rankTab = 'live', modalRankTab = 'daily';
+      let myId = null, inGame = false, activeChannelId = 'kr-1', rankTab = 'live', modalRankTab = 'daily', modalRankMode = 'score';
       const urlCh = new URLSearchParams(location.search).get('ch');
       if (urlCh) activeChannelId = urlCh.trim().slice(0, 16);
 
@@ -856,16 +865,21 @@
       }
 
       function renderModalRank() {
-        const list = rankings[modalRankTab] || [];
+        const key = modalRankMode === 'time' ? (modalRankTab === 'daily' ? 'dailyTime' : 'weeklyTime') : modalRankTab;
+        const list = rankings[key] || [];
+        const modeTxt = modalRankMode === 'time' ? '생존 시간' : '점수';
         document.getElementById('modal-rank-period').textContent = modalRankTab === 'daily'
-          ? `오늘(${rankings.dailyPeriod} · KST)` : `이번 주(${rankings.weeklyPeriod} · KST)`;
+          ? `오늘(${rankings.dailyPeriod} · KST) · ${modeTxt}` : `이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt}`;
         const el = document.getElementById('modal-rank-list');
         el.innerHTML = list.length === 0 ? '<div style="text-align:center;color:#94a3b8;padding:18px;">아직 기록이 없습니다.</div>' : '';
         list.slice(0, 10).forEach((e, i) => {
           const r = document.createElement('div');
           r.className = 'modal-rank-row';
           const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1;
-          r.innerHTML = `<span>${medal}</span><span>${String(e.name).replace(/</g, '&lt;')}</span><span class="modal-rank-wave">W${e.wave || 1}</span><strong>${Math.floor(e.score).toLocaleString()}</strong>`;
+          const ti = TITLE_MAP[e.title] || TITLE_MAP.rookie;
+          const tStyle = `color:${ti.color};${ti.glow ? `text-shadow:0 0 6px ${ti.color};` : ''}`;
+          const valHtml = modalRankMode === 'time' ? formatTime(e.bestTime || 0) : Math.floor(e.score).toLocaleString();
+          r.innerHTML = `<span>${medal}</span><span class="modal-rank-name-wrap"><span class="modal-rank-title" style="${tStyle}">${ti.name}</span><span>${String(e.name).replace(/</g, '&lt;')}</span></span><span class="modal-rank-wave">W${e.wave || 1}</span><strong>${valHtml}</strong>`;
           el.appendChild(r);
         });
       }
@@ -1197,9 +1211,9 @@
             profile.stats.nearMisses += ev.nearMisses || 0;
             if (ev.dailyRank >= 1 && ev.dailyRank <= 10) profile.stats.dailyTop10 += 1;
             if (ev.dailyRank >= 1 && ev.dailyRank <= 3) profile.stats.dailyTop3 += 1;
-            if (ev.dailyRank === 1) profile.stats.dailyTop1 += 1;
+            // (now computed strictly at KST day/week close by server)
             if (ev.weeklyRank >= 1 && ev.weeklyRank <= 3) profile.stats.weeklyTop3 += 1;
-            if (ev.weeklyRank === 1) profile.stats.weeklyTop1 += 1;
+            // (now computed strictly at KST day/week close by server)
             const newlyUnlocked = checkTitleUnlocks();
             saveProfile();
 
@@ -1392,6 +1406,26 @@
         document.querySelectorAll('.rank-tab').forEach(x => x.classList.remove('active'));
         t.classList.add('active'); rankTab = t.dataset.tab; renderSideRank(true);
       }));
+      let settledRankStats = { dailyTop1: 0, dailyTop3: 0, dailyTop10: 0, weeklyTop1: 0, weeklyTop3: 0 };
+      socket.on('profile:rankStats', (rs) => {
+        if (!rs) return;
+        settledRankStats = {
+          dailyTop1: Number(rs.dailyTop1) || 0,
+          dailyTop3: Number(rs.dailyTop3) || 0,
+          dailyTop10: Number(rs.dailyTop10) || 0,
+          weeklyTop1: Number(rs.weeklyTop1) || 0,
+          weeklyTop3: Number(rs.weeklyTop3) || 0
+        };
+        profile.stats.dailyTop1 = settledRankStats.dailyTop1;
+        profile.stats.dailyTop3 = settledRankStats.dailyTop3;
+        profile.stats.dailyTop10 = settledRankStats.dailyTop10;
+        profile.stats.weeklyTop1 = settledRankStats.weeklyTop1;
+        profile.stats.weeklyTop3 = settledRankStats.weeklyTop3;
+        saveProfile();
+        const pel = document.getElementById('overlay-profile');
+        if (pel && !pel.classList.contains('hidden')) renderProfile();
+      });
+
       function renderProfile() {
         const s = profile.stats || {};
         const sk = SKIN_MAP[profile.skin] || SKIN_MAP.default;
@@ -1412,11 +1446,11 @@
         document.getElementById('prof-best-hard').textContent = Math.floor(s.bestHardScore || 0).toLocaleString();
         document.getElementById('prof-best-time').textContent = formatTime(s.bestTime || 0);
         document.getElementById('prof-best-wave').textContent = Math.max(1, Math.floor(s.bestWave || 1));
-        document.getElementById('prof-d1').textContent = Math.floor(s.dailyTop1 || 0);
-        document.getElementById('prof-d3').textContent = Math.floor(s.dailyTop3 || 0);
-        document.getElementById('prof-d10').textContent = Math.floor(s.dailyTop10 || 0);
-        document.getElementById('prof-w1').textContent = Math.floor(s.weeklyTop1 || 0);
-        document.getElementById('prof-w3').textContent = Math.floor(s.weeklyTop3 || 0);
+        document.getElementById('prof-d1').textContent = `1위 ${settledRankStats.dailyTop1}회`;
+        document.getElementById('prof-d3').textContent = `${settledRankStats.dailyTop3}회`;
+        document.getElementById('prof-d10').textContent = `${settledRankStats.dailyTop10}회`;
+        document.getElementById('prof-w1').textContent = `1위 ${settledRankStats.weeklyTop1}회`;
+        document.getElementById('prof-w3').textContent = `${settledRankStats.weeklyTop3}회`;
 
         document.getElementById('prof-games').textContent = Math.floor(s.games || 0).toLocaleString();
         document.getElementById('prof-kills').textContent = Math.floor(s.totalKills || 0).toLocaleString();
@@ -1434,6 +1468,9 @@
         document.getElementById('prof-bar-titles').style.width = `${Math.min(100, Math.round((nl / TITLES.length) * 100))}%`;
       }
       document.getElementById('btn-home-profile').addEventListener('click', () => {
+        if (socket && socket.connected) {
+          socket.emit('profile:getRankStats', { clientId: ensureClientId(), name: (nickInput.value || '').trim().slice(0, 10) });
+        }
         renderProfile();
         document.getElementById('overlay-profile').classList.remove('hidden');
       });
@@ -1517,6 +1554,10 @@
       document.querySelectorAll('.modal-rank-tab').forEach(t => t.addEventListener('click', () => {
         document.querySelectorAll('.modal-rank-tab').forEach(x => x.classList.remove('active'));
         t.classList.add('active'); modalRankTab = t.dataset.mtab; renderModalRank();
+      }));
+      document.querySelectorAll('.modal-rank-mode').forEach(t => t.addEventListener('click', () => {
+        document.querySelectorAll('.modal-rank-mode').forEach(x => x.classList.remove('active'));
+        t.classList.add('active'); modalRankMode = t.dataset.mmode; renderModalRank();
       }));
 
       // Rendering

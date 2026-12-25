@@ -77,16 +77,26 @@ try {
   rankStore = { daily: {}, weekly: {} };
 }
 
+let supabaseHasExtraCols = true;
+
 async function loadRanksFromSupabase() {
   if (!USE_SUPABASE) return;
   try {
-    const { dailyKey, weeklyKey } = getKstPeriods();
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave,client_id&period=in.(${encodeURIComponent(dailyKey)},${encodeURIComponent(weeklyKey)})&order=score.desc&limit=100`,
-      {
-        headers: getSupabaseHeaders()
-      }
+    const cols = supabaseHasExtraCols
+      ? 'bucket,period,name,score,wave,client_id,title,best_time'
+      : 'bucket,period,name,score,wave,client_id';
+    let res = await fetch(
+      `${SUPABASE_URL}/rest/v1/rankings?select=${cols}&order=score.desc&limit=300`,
+      { headers: getSupabaseHeaders() }
     );
+    if (!res.ok && supabaseHasExtraCols && res.status === 400) {
+      supabaseHasExtraCols = false;
+      console.warn('Supabase rankings missing title/best_time columns — falling back to base columns');
+      res = await fetch(
+        `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave,client_id&order=score.desc&limit=300`,
+        { headers: getSupabaseHeaders() }
+      );
+    }
     if (!res.ok) {
       console.error('Supabase load error:', res.status, await res.text());
       return;
@@ -96,7 +106,14 @@ async function loadRanksFromSupabase() {
     for (const r of rows) {
       if (r.bucket !== 'daily' && r.bucket !== 'weekly') continue;
       if (!next[r.bucket][r.period]) next[r.bucket][r.period] = [];
-      next[r.bucket][r.period].push({ name: r.name, score: Number(r.score) || 0, wave: Number(r.wave) || 1, clientId: r.client_id || '' });
+      next[r.bucket][r.period].push({
+        name: r.name,
+        score: Number(r.score) || 0,
+        wave: Number(r.wave) || 1,
+        clientId: r.client_id || '',
+        title: sanitizeTitle(r.title || 'rookie'),
+        bestTime: Number(r.best_time) || 0
+      });
     }
     for (const b of ['daily', 'weekly']) {
       for (const k of Object.keys(next[b])) {
@@ -112,12 +129,16 @@ async function loadRanksFromSupabase() {
   }
 }
 
-async function upsertRankToSupabase(bucket, period, name, score, wave, clientId = '') {
+async function upsertRankToSupabase(bucket, period, name, score, wave, clientId = '', title = 'rookie', bestTime = 0) {
   if (!USE_SUPABASE) return;
   try {
     const row = { bucket, period, name, score, wave, updated_at: new Date().toISOString() };
     if (clientId) row.client_id = clientId;
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rankings?on_conflict=bucket,period,name`, {
+    if (supabaseHasExtraCols) {
+      row.title = sanitizeTitle(title);
+      row.best_time = Number((bestTime || 0).toFixed(1));
+    }
+    let res = await fetch(`${SUPABASE_URL}/rest/v1/rankings?on_conflict=bucket,period,name`, {
       method: 'POST',
       headers: getSupabaseHeaders({
         'Content-Type': 'application/json',
@@ -125,6 +146,19 @@ async function upsertRankToSupabase(bucket, period, name, score, wave, clientId 
       }),
       body: JSON.stringify([row])
     });
+    if (!res.ok && supabaseHasExtraCols && res.status === 400) {
+      supabaseHasExtraCols = false;
+      delete row.title;
+      delete row.best_time;
+      res = await fetch(`${SUPABASE_URL}/rest/v1/rankings?on_conflict=bucket,period,name`, {
+        method: 'POST',
+        headers: getSupabaseHeaders({
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        }),
+        body: JSON.stringify([row])
+      });
+    }
     if (!res.ok) {
       console.error('Supabase upsert error:', res.status, await res.text());
     }
@@ -211,15 +245,81 @@ function scheduleSaveRanks() {
 
 function getLeaderboards() {
   const { dailyKey, weeklyKey } = getKstPeriods();
-  const daily = (rankStore.daily[dailyKey] || []).slice(0, 10).map(({ name, score, wave }) => ({ name, score, wave }));
-  const weekly = (rankStore.weekly[weeklyKey] || []).slice(0, 10).map(({ name, score, wave }) => ({ name, score, wave }));
-  return { dailyPeriod: dailyKey, weeklyPeriod: weeklyKey, daily, weekly };
+  const shape = (e) => ({
+    name: e.name,
+    score: e.score,
+    wave: e.wave || 1,
+    title: sanitizeTitle(e.title || 'rookie'),
+    bestTime: Number((e.bestTime || 0).toFixed(1))
+  });
+  const dList = rankStore.daily[dailyKey] || [];
+  const wList = rankStore.weekly[weeklyKey] || [];
+  const daily = [...dList].sort((a, b) => b.score - a.score).slice(0, 10).map(shape);
+  const weekly = [...wList].sort((a, b) => b.score - a.score).slice(0, 10).map(shape);
+  const dailyTime = [...dList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 10).map(shape);
+  const weeklyTime = [...wList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 10).map(shape);
+  return { dailyPeriod: dailyKey, weeklyPeriod: weeklyKey, daily, weekly, dailyTime, weeklyTime };
 }
 
-function recordScore(name, score, wave, clientId = '') {
+function updateRankTitleForClient(clientId, newTitle) {
+  if (!clientId) return;
+  const safeTitle = sanitizeTitle(newTitle);
+  const { dailyKey, weeklyKey } = getKstPeriods();
+  let changed = false;
+  for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
+    const list = rankStore[bucket][key] || [];
+    for (const e of list) {
+      if (e.clientId === clientId && e.title !== safeTitle) {
+        e.title = safeTitle;
+        changed = true;
+        upsertRankToSupabase(bucket, key, e.name, e.score, e.wave, e.clientId, e.title, e.bestTime || 0);
+      }
+    }
+  }
+  if (changed) {
+    scheduleSaveRanks();
+    io.emit('rankings', getLeaderboards());
+  }
+}
+
+// Compute FINAL settled rank counts from closed past KST days/weeks only
+// (A player only earns +1 when the full day/week closes with them in that final rank!)
+function getSettledRankStats(clientId, name) {
+  const { dailyKey, weeklyKey } = getKstPeriods();
+  const safeCid = sanitizeClientId(clientId);
+  const safeName = String(name || '').trim().slice(0, 10);
+  const out = { dailyTop1: 0, dailyTop3: 0, dailyTop10: 0, weeklyTop1: 0, weeklyTop3: 0 };
+
+  const findRank = (list) => {
+    if (!Array.isArray(list) || list.length === 0) return -1;
+    let idx = -1;
+    if (safeCid) idx = list.findIndex(e => e.clientId && e.clientId === safeCid);
+    if (idx < 0 && safeName) idx = list.findIndex(e => e.name === safeName);
+    return idx;
+  };
+
+  for (const [key, list] of Object.entries(rankStore.daily || {})) {
+    if (key >= dailyKey) continue; // Not closed yet!
+    const idx = findRank(list);
+    if (idx === 0) out.dailyTop1 += 1;
+    if (idx >= 0 && idx < 3) out.dailyTop3 += 1;
+    if (idx >= 0 && idx < 10) out.dailyTop10 += 1;
+  }
+  for (const [key, list] of Object.entries(rankStore.weekly || {})) {
+    if (key >= weeklyKey) continue; // Not closed yet!
+    const idx = findRank(list);
+    if (idx === 0) out.weeklyTop1 += 1;
+    if (idx >= 0 && idx < 3) out.weeklyTop3 += 1;
+  }
+  return out;
+}
+
+function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed = 0) {
   const finalScore = Math.floor(score);
-  if (finalScore < 50) return false;
+  const finalTime = Number(Math.max(0, elapsed || 0).toFixed(1));
+  if (finalScore < 50 && finalTime < 5) return false;
   const safeName = String(name || '조종사').trim().slice(0, 10) || '조종사';
+  const safeTitle = sanitizeTitle(title);
   const { dailyKey, weeklyKey } = getKstPeriods();
   let changed = false;
 
@@ -230,19 +330,25 @@ function recordScore(name, score, wave, clientId = '') {
     if (existing) {
       let rowDirty = false;
       if (clientId && !existing.clientId) { existing.clientId = clientId; rowDirty = true; }
+      if (safeTitle && existing.title !== safeTitle) { existing.title = safeTitle; rowDirty = true; changed = true; }
       if (finalScore > existing.score) {
         existing.score = finalScore;
         existing.wave = Math.max(existing.wave || 1, wave);
         changed = true;
         rowDirty = true;
       }
+      if (finalTime > (existing.bestTime || 0)) {
+        existing.bestTime = finalTime;
+        changed = true;
+        rowDirty = true;
+      }
       if (rowDirty) {
-        upsertRankToSupabase(bucket, key, safeName, existing.score, existing.wave, existing.clientId || clientId);
+        upsertRankToSupabase(bucket, key, safeName, existing.score, existing.wave, existing.clientId || clientId, existing.title || safeTitle, existing.bestTime || 0);
       }
     } else {
-      list.push({ name: safeName, score: finalScore, wave, clientId });
+      list.push({ name: safeName, score: finalScore, wave, clientId, title: safeTitle, bestTime: finalTime });
       changed = true;
-      upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId);
+      upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId, safeTitle, finalTime);
     }
     list.sort((a, b) => b.score - a.score);
     rankStore[bucket][key] = list.slice(0, 30);
@@ -514,7 +620,7 @@ function damagePlayer(ch, p) {
 function killPlayer(ch, p) {
   if (!p.alive) return;
   p.alive = false;
-  recordScore(p.name, p.score, p.wave, p.clientId || '');
+  recordScore(p.name, p.score, p.wave, p.clientId || '', p.title || 'rookie', p.elapsed || 0);
   const lb = getLeaderboards();
   const safeName = String(p.name || '조종사').trim().slice(0, 10) || '조종사';
   const dIdx = lb.daily.findIndex(e => e.name === safeName);
@@ -989,6 +1095,10 @@ io.on('connection', (socket) => {
     socket.emit('revivePass:status', getPassStatus(payload.clientId));
   });
 
+  socket.on('profile:getRankStats', (payload = {}) => {
+    socket.emit('profile:rankStats', getSettledRankStats(payload.clientId, payload.name));
+  });
+
   socket.on('revivePass:requestAd', (payload = {}) => {
     const safeId = sanitizeClientId(payload.clientId);
     if (!safeId) {
@@ -1058,7 +1168,7 @@ io.on('connection', (socket) => {
     if (!p) return;
     if (payload.skin) p.skin = sanitizeSkin(payload.skin);
     if (payload.trail) p.trail = sanitizeTrail(payload.trail);
-    if (payload.title) p.title = sanitizeTitle(payload.title);
+    if (payload.title) { p.title = sanitizeTitle(payload.title); if (p.clientId) updateRankTitleForClient(p.clientId, p.title); }
   });
 
   socket.on('leave', () => {
