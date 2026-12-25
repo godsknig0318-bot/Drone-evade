@@ -714,6 +714,25 @@
       .mode-toggle-row { margin-top: 2px; gap: 5px; }
       .mode-btn { padding: 4px 6px; font-size: 9px; }
     }
+
+    .lobby-ping-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 9px; border-radius: 999px;
+      border: 1px solid rgba(52, 211, 153, 0.35); background: rgba(7, 15, 30, 0.82);
+      color: #34d399; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ping-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 6px #34d399; }
+    #hud-ping-pill { min-width: 52px; }
+    #hud-ping { font-size: 13px; }
+    @media (orientation: portrait) {
+      #hud-ping-pill { min-width: 44px; padding: 4px 5px; }
+      #hud-ping { font-size: 11px; }
+      .lobby-ping-chip { padding: 4px 7px; font-size: 10px; }
+    }
+    @media (orientation: landscape) and (max-height: 559px) {
+      .lobby-ping-chip { padding: 3px 7px; font-size: 9.5px; }
+    }
   </style>
 </head>
 <body>
@@ -727,6 +746,7 @@
         <div class="hud-pill"><span class="hud-label">SCORE</span><span class="hud-value" id="hud-score">0</span></div>
         <div class="hud-pill" id="hud-combo-pill"><span class="hud-label">COMBO</span><span class="hud-value amber" id="hud-combo">x1</span><div class="combo-bar-wrap"><div class="combo-bar-fill" id="combo-bar-fill"></div></div></div>
         <div class="hud-pill"><span class="hud-label">WAVE</span><span class="hud-value" id="hud-wave">1</span></div>
+        <div class="hud-pill" id="hud-ping-pill"><span class="hud-label">PING</span><span class="hud-value" id="hud-ping">--ms</span></div>
       </div>
       <div class="hud-actions">
         <button class="icon-btn" id="btn-fs" aria-label="전체화면" title="전체화면">⛶</button>
@@ -797,6 +817,7 @@
           </div>
 
           <div class="lobby-top-actions">
+            <span class="lobby-ping-chip" id="lobby-ping-chip"><span class="ping-dot" id="lobby-ping-dot"></span><span id="lobby-ping-val">--ms</span></span>
             <button type="button" class="lang-toggle" id="btn-lang-toggle">KO / EN</button>
             <button type="button" class="lobby-icon-btn" id="btn-lobby-mute" aria-label="Sound">🔊</button>
           </div>
@@ -1330,9 +1351,9 @@
 
       // Socket.IO connection
       const REGION_SERVERS = {
-        asia: '', // 비워두면 현재 접속 서버 사용 (추후 Singapore Render URL 입력)
-        eu: '',   // 추후 Frankfurt Render URL 입력 시 실제 유럽 서버로 분리
-        na: ''    // 추후 Oregon/Virginia Render URL 입력 시 실제 북미 서버로 분리
+        asia: 'https://drone-evade-asia.onrender.com',
+        eu:   'https://drone-evade-eu.onrender.com',
+        na:   'https://drone-evade.onrender.com'
       };
       function detectInitialRegion() {
         try {
@@ -1352,8 +1373,29 @@
       } catch {}
       let latestChannelCounts = {};
       let myId = null, inGame = false, activeChannelId = `${activeRegion}-${activeMode}`, rankTab = 'live', modalRankTab = 'daily', modalRankMode = 'score';
-      const initialServerUrl = REGION_SERVERS[activeRegion] || undefined;
-      const socket = initialServerUrl ? io(initialServerUrl) : io();
+
+      // Seamless multi-region Socket.IO proxy (keeps localStorage/account intact across continents)
+      let currentServerUrl = REGION_SERVERS[activeRegion] || window.location.origin;
+      let _realSocket = io(currentServerUrl, { transports: ['websocket', 'polling'] });
+      const _socketHandlers = [];
+      const socket = {
+        on(ev, fn) { _socketHandlers.push([ev, fn]); _realSocket.on(ev, fn); },
+        emit(...args) { return _realSocket.emit(...args); },
+        get connected() { return _realSocket.connected; },
+        get id() { return _realSocket.id; },
+        get io() { return _realSocket.io; },
+        switchServer(nextUrl) {
+          const target = nextUrl || window.location.origin;
+          if (target === currentServerUrl) return;
+          currentServerUrl = target;
+          try { _realSocket.removeAllListeners(); _realSocket.disconnect(); } catch {}
+          latestChannelCounts = {};
+          if (typeof updatePingUI === 'function') updatePingUI(null);
+          if (typeof renderChannelCounts === 'function') renderChannelCounts();
+          _realSocket = io(currentServerUrl, { transports: ['websocket', 'polling'] });
+          for (const [ev, fn] of _socketHandlers) _realSocket.on(ev, fn);
+        }
+      };
       const urlCh = new URLSearchParams(location.search).get('ch');
       if (urlCh) activeChannelId = urlCh.trim().slice(0, 16);
 
@@ -1864,6 +1906,7 @@
         activeRegion = btn.dataset.ch;
         try { localStorage.setItem('drone_region', activeRegion); } catch {}
         syncRegionButtons();
+        if (REGION_SERVERS[activeRegion]) socket.switchServer(REGION_SERVERS[activeRegion]);
       }));
       document.querySelectorAll('.mode-btn').forEach(btn => btn.addEventListener('click', () => {
         activeMode = btn.dataset.mode === 'hard' ? 'hard' : 'normal';
@@ -3523,7 +3566,38 @@
           }
         }
 
-        requestAnimationFrame(frame);
+        // Real-time RTT Ping monitor (Socket.IO ack every 2s)
+      function updatePingUI(ms) {
+        const txt = (typeof ms === 'number' && isFinite(ms)) ? `${Math.round(ms)}ms` : '--ms';
+        const color = !(typeof ms === 'number' && isFinite(ms)) ? '#94a3b8'
+          : (ms < 80 ? '#34d399' : (ms <= 160 ? '#fbbf24' : '#fb7185'));
+        const hudPing = document.getElementById('hud-ping');
+        if (hudPing) { hudPing.textContent = txt; hudPing.style.color = color; }
+        const lobVal = document.getElementById('lobby-ping-val');
+        if (lobVal) lobVal.textContent = txt;
+        const lobChip = document.getElementById('lobby-ping-chip');
+        if (lobChip) { lobChip.style.color = color; lobChip.style.borderColor = color; }
+        const lobDot = document.getElementById('lobby-ping-dot');
+        if (lobDot) { lobDot.style.background = color; lobDot.style.boxShadow = `0 0 6px ${color}`; }
+      }
+      function measurePing() {
+        if (!socket || !socket.connected) { updatePingUI(null); return; }
+        const sent = performance.now();
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; updatePingUI(null); } }, 4000);
+        socket.emit('pingCheck', sent, () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          updatePingUI(Math.max(1, performance.now() - sent));
+        });
+      }
+      socket.on('connect', () => setTimeout(measurePing, 250));
+      socket.on('disconnect', () => updatePingUI(null));
+      setInterval(measurePing, 2000);
+      setTimeout(measurePing, 600);
+
+      requestAnimationFrame(frame);
       }
       // --- Persistent Client ID & Rewarded Ad Adapter (5-Min Auto-Revive Pass) ---
       function ensureClientId() {
