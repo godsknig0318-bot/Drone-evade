@@ -78,7 +78,7 @@
     }
 
     #rank-widget {
-      position: absolute; top: calc(62px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+      position: absolute; top: calc(158px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
       z-index: 12; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none;
     }
     #rank-toggle {
@@ -255,7 +255,7 @@
       .hud-actions { gap: 4px; }
       .icon-btn { width: 32px; height: 32px; font-size: 14px; border-radius: 8px; }
       #status-bars { top: calc(52px + env(safe-area-inset-top)); }
-      #rank-widget { top: calc(52px + env(safe-area-inset-top)); }
+      #rank-widget { top: calc(126px + env(safe-area-inset-top)); }
       #control-hint { display: none; }
     }
     /* Landscape: chat sits cleanly ABOVE bottom-left DASH button */
@@ -2715,8 +2715,9 @@
 
         // Minimap
         if (latestState && inGame) {
-          const mw = width <= 640 ? 96 : 132, mh = Math.round(mw * WORLD_H / WORLD_W);
-          const mx = width - mw - (width <= 640 ? 14 : 16), my = height - mh - (width <= 640 ? 20 : 22);
+          const compact = width <= 640;
+          const mw = compact ? 96 : 132, mh = Math.round(mw * WORLD_H / WORLD_W);
+          const mx = width - mw - 12, my = compact ? 52 : 60;
           ctx.save(); ctx.fillStyle = 'rgba(7,11,18,0.78)'; ctx.strokeStyle = 'rgba(56,189,248,0.35)'; ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 8); ctx.fill(); ctx.stroke();
           const sx = mw / WORLD_W, sy = mh / WORLD_H;
           for (const it of (latestState.items || [])) { ctx.fillStyle = it.kind === 'shield' ? '#38bdf8' : (it.kind === 'speed' ? '#fbbf24' : '#10b981'); ctx.beginPath(); ctx.arc(mx + it.x * sx, my + it.y * sy, 2.8, 0, Math.PI * 2); ctx.fill(); }
