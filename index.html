@@ -481,7 +481,7 @@
       const TITLES = [
         { id: 'rookie', name: '[신입 요원]', color: '#94a3b8', glow: false, desc: '기본 지급' },
         { id: 'first_surv', name: '[첫 생존]', color: '#f8fafc', glow: false, desc: '누적 10판 플레이', stat: 'games', target: 10 },
-        { id: 'dodge_instinct', name: '[회피 본능]', color: '#7dd3fc', glow: false, desc: '1,000 스크랩', cost: 1000 },
+        { id: 'dodge_instinct', name: '[회피 본능]', color: '#7dd3fc', glow: false, desc: '누적 니어미스 50회', stat: 'nearMisses', target: 50 },
 
         { id: 'drone_hunter', name: '[드론 헌터]', color: '#fb923c', glow: false, desc: '누적 유폭 150회', stat: 'totalKills', target: 150 },
         { id: 'blast_architect', name: '[유폭 설계자]', color: '#f97316', glow: false, desc: '누적 유폭 500회', stat: 'totalKills', target: 500 },
@@ -506,9 +506,9 @@
 
         { id: 'brave_heart', name: '[강심장]', color: '#a855f7', glow: false, desc: '과부하 채널 25,000점 돌파', stat: 'bestHardScore', target: 25000 },
         { id: 'overload_lord', name: '[과부하 지배자]', color: '#e879f9', glow: true, desc: '과부하 채널 50,000점 돌파', stat: 'bestHardScore', target: 50000 },
-        { id: 'shadow_agent', name: '[그림자 요원]', color: '#cbd5e1', glow: false, desc: '3,000 스크랩', cost: 3000 },
-        { id: 'neon_collector', name: '[네온 수집가]', color: '#f472b6', glow: false, desc: '6,000 스크랩', cost: 6000 },
-        { id: 'gold_guardian', name: '[황금 수호자]', color: '#fbbf24', glow: true, desc: '12,000 스크랩', cost: 12000 },
+        { id: 'shadow_agent', name: '[그림자 요원]', color: '#cbd5e1', glow: false, desc: '누적 30판 플레이', stat: 'games', target: 30 },
+        { id: 'neon_collector', name: '[네온 수집가]', color: '#f472b6', glow: false, desc: '스킨·잔상 총 8개 수집', special: 'collect8', target: 8 },
+        { id: 'gold_guardian', name: '[황금 수호자]', color: '#fbbf24', glow: true, desc: '보호막 방어 누적 80회', stat: 'shieldBlocks', target: 80 },
 
         { id: 'top_ten', name: '[톱 텐 진입]', color: '#cd7f32', glow: false, desc: '오늘의 랭킹 TOP 10 1회', stat: 'dailyTop10', target: 1 },
         { id: 'podium_hunter', name: '[포디움 헌터]', color: '#cbd5e1', glow: false, desc: '오늘의 랭킹 TOP 3 1회', stat: 'dailyTop3', target: 1 },
@@ -626,14 +626,33 @@
             return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewTrailId === tr.id ? 'previewing' : ''}" data-preview="trail" data-id="${tr.id}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
           }).join('');
         } else {
-          html = TITLES.map(t => {
-            const owned = profile.ownedTitles.includes(t.id);
+          // Auto-unlock collect8 if already met
+          const colCount = profile.ownedSkins.length + profile.ownedTrails.length;
+          if (colCount >= 8 && !profile.ownedTitles.includes('neon_collector')) {
+            profile.ownedTitles.push('neon_collector');
+            saveProfile();
+          }
+          const getPct = (t) => {
+            if (t.stat) return Math.min(100, Math.round((Math.min(t.target, Math.floor(profile.stats[t.stat] || 0)) / t.target) * 100));
+            if (t.special === 'collect8') return Math.min(100, Math.round((Math.min(8, colCount) / 8) * 100));
+            if (t.special === 'legend') return Math.min(100, Math.max(Math.round((profile.stats.dailyTop1 / 3) * 100), profile.stats.weeklyTop1 >= 1 ? 100 : 0));
+            return 0;
+          };
+          const ownedList = TITLES.filter(t => profile.ownedTitles.includes(t.id))
+            .sort((a, b) => (b.id === profile.title ? 1 : 0) - (a.id === profile.title ? 1 : 0));
+          const lockedList = TITLES.filter(t => !profile.ownedTitles.includes(t.id))
+            .sort((a, b) => getPct(b) - getPct(a));
+          const renderCard = (t, owned) => {
             const eq = profile.title === t.id;
             let progHtml = '';
             if (!owned && t.stat) {
               const cur = Math.min(t.target, Math.floor(profile.stats[t.stat] || 0));
               const pct = Math.min(100, Math.round((cur / t.target) * 100));
-              progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur.toLocaleString()} / ${t.target.toLocaleString()}</div>`;
+              progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur.toLocaleString()} / ${t.target.toLocaleString()} (${pct}%)</div>`;
+            } else if (!owned && t.special === 'collect8') {
+              const cur = Math.min(8, colCount);
+              const pct = Math.min(100, Math.round((cur / 8) * 100));
+              progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur} / 8 (${pct}%)</div>`;
             } else if (!owned && t.special === 'legend') {
               progHtml = `<div class="cos-desc">오늘 1위 ${profile.stats.dailyTop1}/3 · 주간 1위 ${profile.stats.weeklyTop1}/1</div>`;
             }
@@ -641,11 +660,12 @@
               ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-title" data-id="${t.id}">장착</button>`
-                : t.cost
-                  ? `<button type="button" class="cos-btn buy" data-act="buy-title" data-id="${t.id}" ${profile.scrap < t.cost ? 'disabled' : ''}>⚙ ${t.cost.toLocaleString()} 구매</button>`
-                  : `<button type="button" class="cos-btn" disabled>업적 달성 시 해금</button>`;
+                : `<button type="button" class="cos-btn" disabled>미션 달성 시 해금</button>`;
             return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${t.name}</span><span class="cos-desc" style="text-align:right;">${t.desc}</span></div>${progHtml}${btn}</div>`;
-          }).join('');
+          };
+          html = `<div style="font-size:11px;font-weight:800;color:#6ee7b7;text-align:left;padding:2px 2px 0;">획득한 칭호 (${ownedList.length})</div>`
+            + ownedList.map(t => renderCard(t, true)).join('')
+            + (lockedList.length ? `<div style="font-size:11px;font-weight:800;color:#94a3b8;text-align:left;padding:8px 2px 0;">도전 중인 미션 (${lockedList.length})</div>` + lockedList.map(t => renderCard(t, false)).join('') : '');
         }
         grid.innerHTML = html;
       }
@@ -1282,6 +1302,7 @@
           const item = SKIN_MAP[id];
           if (item && profile.scrap >= item.cost && !profile.ownedSkins.includes(id)) {
             profile.scrap -= item.cost; profile.ownedSkins.push(id); profile.skin = id;
+            if ((profile.ownedSkins.length + profile.ownedTrails.length) >= 8 && !profile.ownedTitles.includes('neon_collector')) profile.ownedTitles.push('neon_collector');
           }
         } else if (act === 'eq-skin') {
           if (profile.ownedSkins.includes(id)) profile.skin = id;
@@ -1289,6 +1310,7 @@
           const item = TRAIL_MAP[id];
           if (item && profile.scrap >= item.cost && !profile.ownedTrails.includes(id)) {
             profile.scrap -= item.cost; profile.ownedTrails.push(id); profile.trail = id;
+            if ((profile.ownedSkins.length + profile.ownedTrails.length) >= 8 && !profile.ownedTitles.includes('neon_collector')) profile.ownedTitles.push('neon_collector');
           }
         } else if (act === 'eq-trail') {
           if (profile.ownedTrails.includes(id)) profile.trail = id;
