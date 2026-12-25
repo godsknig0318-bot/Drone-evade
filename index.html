@@ -298,333 +298,401 @@
       #rank-panel { width: min(202px, 58vw); }
     }
 
-    /* ===== Cyber Neon Arcade Responsive Lobby (Theme #2) ===== */
+    /* ===== Exact Theme #2: Cyber Neon Arcade (PC / Landscape / Portrait) ===== */
     #overlay-title {
-      background:
-        radial-gradient(circle at 18% 22%, rgba(34, 211, 238, 0.16) 0%, transparent 42%),
-        radial-gradient(circle at 84% 78%, rgba(244, 63, 94, 0.16) 0%, transparent 44%),
-        linear-gradient(180deg, rgba(4, 8, 18, 0.72) 0%, rgba(6, 10, 22, 0.82) 100%);
-      backdrop-filter: blur(4px);
+      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+      background-color: #050a14;
+      background-image: url('/bg-lobby-wide.jpg');
+      background-position: center center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      backdrop-filter: none;
       align-items: stretch;
       justify-content: center;
-      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+      overflow: hidden;
     }
-    #overlay-title::before {
+    @media (orientation: portrait) {
+      #overlay-title {
+        background-image: url('/bg-lobby-tall.jpg');
+        background-position: center 42%;
+      }
+    }
+    #overlay-title::after {
       content: "";
       position: fixed;
       inset: 0;
       pointer-events: none;
-      opacity: 0.16;
-      background-image:
-        repeating-linear-gradient(108deg, rgba(125, 211, 252, 0.45) 0 1px, transparent 1px 78px),
-        linear-gradient(rgba(34, 211, 238, 0.08) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(34, 211, 238, 0.08) 1px, transparent 1px);
-      background-size: 160px 160px, 44px 44px, 44px 44px;
+      background: radial-gradient(circle at center, transparent 48%, rgba(2, 6, 16, 0.42) 100%);
+      z-index: 0;
+    }
+    .lobby-hud-frame {
+      position: fixed;
+      inset: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .sr-only-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
     }
     .lobby-shell {
       position: relative;
-      z-index: 1;
+      z-index: 2;
       width: 100%;
-      max-width: 1080px;
-      margin: auto;
+      height: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      justify-content: space-between;
+      padding: 6px 8px;
     }
     .lobby-topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       width: 100%;
+      flex-shrink: 0;
     }
-    .lobby-agent-pill {
-      display: inline-flex;
+    .lobby-agent-card {
+      display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 11px;
-      border-radius: 12px;
-      background: rgba(8, 14, 28, 0.8);
-      border: 1px solid rgba(34, 211, 238, 0.36);
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.08);
+      gap: 9px;
+      padding: 5px 12px 5px 6px;
+      background: rgba(7, 15, 30, 0.78);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
     }
-    .lobby-scrap-chip {
-      font-size: 12.5px;
+    .lobby-avatar {
+      width: 40px;
+      height: 40px;
+      border: 1.5px solid #22d3ee;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #091322;
+    }
+    .lobby-agent-info { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+    .lobby-agent-top { display: flex; align-items: center; gap: 5px; }
+    #overlay-title .title-badge-chip {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(34, 211, 238, 0.55);
+      background: rgba(6, 28, 48, 0.85);
       font-weight: 800;
-      color: #fde68a;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
+    .lobby-scrap-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+    }
+    .lobby-scrap-lbl { color: #94a3b8; font-size: 10.5px; letter-spacing: 0.04em; }
+    .lobby-top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
     #overlay-title .lang-toggle {
       position: static;
       padding: 6px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(34, 211, 238, 0.48);
-      background: rgba(8, 14, 28, 0.85);
-      color: #e0f2fe;
+      border: 1px solid rgba(34, 211, 238, 0.55);
+      background: rgba(7, 15, 30, 0.84);
+      color: #f0f9ff;
       font-size: 11.5px;
       font-weight: 800;
       letter-spacing: 0.04em;
-      white-space: nowrap;
-      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      cursor: pointer;
     }
-    #overlay-title .lang-toggle:hover {
-      border-color: #22d3ee;
-      background: rgba(34, 211, 238, 0.16);
-      color: #fff;
+    #overlay-title .lang-toggle:hover { background: rgba(34, 211, 238, 0.2); border-color: #22d3ee; }
+    .lobby-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      background: rgba(7, 15, 30, 0.84);
+      color: #e2e8f0;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
-    .lobby-grid {
+
+    /* 3-column stage (PC & Mobile Landscape) */
+    .lobby-stage {
+      flex: 1;
+      min-height: 0;
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(220px, 0.92fr) minmax(180px, 1.05fr) minmax(290px, 365px);
+      align-items: center;
       gap: 12px;
-      align-items: center;
+      padding: 4px 2px;
     }
-    .lobby-hero {
+    .lobby-left {
       display: flex;
       flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .lobby-logo-wrap { width: 100%; max-width: 340px; }
+    .lobby-logo-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 22px rgba(6, 182, 212, 0.28)); }
+    .lobby-rank-strip {
+      display: inline-flex;
       align-items: center;
-      text-align: center;
-      gap: 8px;
-    }
-    #overlay-title .badge {
-      margin-bottom: 0;
-      background: rgba(34, 211, 238, 0.12);
-      border-color: rgba(34, 211, 238, 0.45);
-      color: #67e8f9;
-      letter-spacing: 0.06em;
-    }
-    #overlay-title .badge .dot {
-      background: #22d3ee;
-      box-shadow: 0 0 8px #22d3ee;
-    }
-    .lobby-brand {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-    }
-    .lobby-kicker {
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 0.24em;
-      text-transform: uppercase;
-      background: linear-gradient(90deg, #22d3ee 0%, #f8fafc 50%, #f43f5e 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    #overlay-title h1 {
-      font-size: clamp(26px, 5.2vw, 46px);
-      font-weight: 900;
-      letter-spacing: -0.02em;
-      line-height: 1.08;
-      margin: 0;
-      background: linear-gradient(180deg, #ffffff 0%, #bae6fd 58%, #fda4af 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      filter: drop-shadow(0 4px 16px rgba(34, 211, 238, 0.25));
-    }
-    #overlay-title .subtitle {
-      font-size: 12.5px;
-      line-height: 1.45;
-      color: #cbd5e1;
-      margin: 0;
-      max-width: 430px;
-    }
-    #overlay-title .legend-grid {
-      width: 100%;
-      max-width: 440px;
-      margin: 2px 0 0;
+      flex-wrap: wrap;
       gap: 7px;
-    }
-    #overlay-title .legend-item {
-      background: rgba(8, 14, 28, 0.76);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      border-radius: 12px;
-      padding: 8px 5px;
-    }
-    #overlay-title .leg-fpv { border-color: rgba(249, 115, 22, 0.35); }
-    #overlay-title .leg-delta { border-color: rgba(244, 63, 94, 0.4); }
-    #overlay-title .leg-hexa { border-color: rgba(192, 132, 252, 0.38); }
-    #overlay-title .home-best-line {
-      width: 100%;
-      max-width: 440px;
-      margin: 0;
-      background: rgba(8, 14, 28, 0.76);
-      border: 1px solid rgba(34, 211, 238, 0.25);
-      border-radius: 11px;
-      padding: 7px 12px;
+      padding: 7px 14px;
+      background: rgba(7, 15, 30, 0.82);
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
       font-size: 11.5px;
+      font-weight: 800;
+      color: #e2e8f0;
+      white-space: nowrap;
     }
+    .rc-sep { color: #475569; }
+    .lobby-center-spacer { min-height: 40px; }
+
+    /* Right Chamfered Neon Glass Panel */
     .lobby-panel {
       position: relative;
-      max-width: 440px;
       width: 100%;
-      margin: 0 auto;
-      max-height: none;
-      overflow: visible;
-      padding: 18px 16px;
-      border-radius: 20px;
-      background: linear-gradient(160deg, rgba(10, 17, 34, 0.90) 0%, rgba(15, 13, 30, 0.88) 100%);
+      padding: 16px 16px 14px;
+      background: linear-gradient(170deg, rgba(10, 20, 38, 0.84) 0%, rgba(12, 16, 34, 0.88) 100%);
       border: 1px solid rgba(34, 211, 238, 0.42);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.65),
-        0 0 0 1px rgba(244, 63, 94, 0.14) inset;
+      clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
     }
-    .lobby-panel::before {
-      content: "";
+    .lp-corner {
       position: absolute;
-      top: 0;
-      left: 18px;
-      right: 18px;
-      height: 2px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #22d3ee 0%, rgba(255,255,255,0.85) 50%, #f43f5e 100%);
-      opacity: 0.85;
+      width: 24px;
+      height: 24px;
       pointer-events: none;
     }
-    #overlay-title .entry-row { gap: 9px; margin-bottom: 10px; }
+    .lp-corner.tl { top: 0; left: 0; border-top: 3px solid #22d3ee; border-left: 3px solid #22d3ee; }
+    .lp-corner.tr { top: 0; right: 0; border-top: 3px solid #f43f5e; border-right: 3px solid #f43f5e; }
+    .lp-corner.bl { bottom: 0; left: 0; border-bottom: 3px solid #22d3ee; border-left: 3px solid #22d3ee; }
+    .lp-corner.br { bottom: 0; right: 0; border-bottom: 3px solid #f43f5e; border-right: 3px solid #f43f5e; }
+
+    .lp-field { display: flex; flex-direction: column; gap: 4px; }
+    #overlay-title .entry-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #bae6fd;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .lp-nick-wrap { position: relative; display: flex; align-items: center; }
     #overlay-title .nick-input {
-      background: rgba(4, 9, 20, 0.85);
-      border: 1px solid rgba(34, 211, 238, 0.28);
-      border-radius: 11px;
-      padding: 9px 12px;
+      width: 100%;
+      padding: 9px 32px 9px 11px;
+      border-radius: 7px;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      background: rgba(5, 11, 24, 0.88);
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-weight: 800;
     }
-    #overlay-title .nick-input:focus {
-      border-color: #22d3ee;
-      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.18);
-    }
+    #overlay-title .nick-input:focus { border-color: #22d3ee; outline: none; }
+    .lp-edit-ico { position: absolute; right: 10px; color: #67e8f9; font-size: 13px; pointer-events: none; opacity: 0.85; }
+
+    #overlay-title .channel-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     #overlay-title .channel-btn {
-      background: rgba(6, 12, 26, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 11px;
       padding: 8px 4px;
-      transition: border-color 0.15s, background 0.15s;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(6, 13, 28, 0.8);
+      color: #cbd5e1;
+      cursor: pointer;
     }
     #overlay-title .channel-btn.active {
       border-color: #22d3ee;
-      background: rgba(34, 211, 238, 0.16);
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.18);
+      background: rgba(6, 182, 212, 0.2);
+      color: #f0f9ff;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.25) inset;
     }
     #overlay-title .channel-btn[data-ch="hard"].active {
       border-color: #f43f5e;
-      background: rgba(244, 63, 94, 0.18);
-      box-shadow: 0 0 12px rgba(244, 63, 94, 0.22);
+      background: rgba(244, 63, 94, 0.22);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.25) inset;
     }
-    #overlay-title .revive-box {
-      margin: 0 0 10px;
+    #overlay-title .ch-name { font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+    #overlay-title .ch-meta { font-size: 9.5px; color: #94a3b8; }
+
+    /* Ticket-style Respawn Pass */
+    #overlay-title .lobby-ticket {
+      margin: 0;
       padding: 9px 11px;
-      border-radius: 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(34, 211, 238, 0.34);
+      background: rgba(6, 17, 34, 0.78);
+      gap: 6px;
     }
-    #overlay-title .lobby-play-btn {
-      padding: 13px 18px;
-      border-radius: 13px;
-      font-size: 16px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      background: linear-gradient(100deg, #06b6d4 0%, #2563eb 58%, #e11d48 100%);
-      border: 1px solid rgba(165, 243, 252, 0.5);
-      box-shadow: 0 8px 24px rgba(6, 182, 212, 0.34);
+    .ticket-main { display: flex; align-items: center; gap: 9px; }
+    .ticket-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .ticket-info { flex: 1; min-width: 0; }
+    #overlay-title .revive-title { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+    #overlay-title .revive-desc { font-size: 10.5px; color: #94a3b8; line-height: 1.25; }
+    #overlay-title .revive-btn {
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      background: rgba(14, 165, 233, 0.22);
+      color: #e0f2fe;
+    }
+    #overlay-title .revive-msg { font-size: 10px; min-height: 0; }
+
+    /* Pure glowing cyan >> PLAY << button */
+    .lobby-play-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid #a5f3fc;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.45), 0 0 0 2px rgba(244, 63, 94, 0.22);
       transition: transform 0.12s ease, filter 0.12s ease;
     }
-    #overlay-title .lobby-play-btn:active { transform: scale(0.985); }
-    #overlay-title .lobby-play-btn:hover { filter: brightness(1.08); }
-    #overlay-title .home-sub-actions .home-rank-btn {
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      color: #e2e8f0;
-      padding: 9px 6px;
-      border-radius: 11px;
-      font-size: 12.5px;
+    .lobby-play-btn:hover { filter: brightness(1.08); }
+    .lobby-play-btn:active { transform: scale(0.985); }
+    .play-chev { font-size: 24px; font-weight: 900; color: #e0f2fe; opacity: 0.9; line-height: 1; padding: 0 4px; }
+    .play-center { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+    .play-main { font-size: 23px; font-weight: 900; letter-spacing: 0.08em; color: #ffffff; }
+    .play-sub { font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; color: #e0f2fe; opacity: 0.9; margin-top: 2px; }
+
+    #overlay-title .lobby-sub-btns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
     }
-    #overlay-title .home-sub-actions .home-rank-btn:hover {
-      border-color: rgba(34, 211, 238, 0.65);
+    #overlay-title .lobby-sub-btns .home-rank-btn {
+      padding: 8px 4px;
+      border-radius: 7px;
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      background: rgba(7, 15, 30, 0.82);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-align: center;
+    }
+    #overlay-title .lobby-sub-btns .home-rank-btn:hover {
+      border-color: #22d3ee;
       color: #67e8f9;
     }
 
-    /* Desktop / Wide Tablet: True 2-column Cyber Neon split */
-    @media (min-width: 860px) and (min-height: 560px) {
-      #overlay-title { padding: 24px 32px; }
-      .lobby-shell { gap: 22px; }
-      .lobby-grid {
-        grid-template-columns: minmax(0, 1.08fr) minmax(360px, 420px);
-        gap: 36px;
-        align-items: center;
-      }
-      .lobby-hero {
-        align-items: flex-start;
-        text-align: left;
-        gap: 14px;
-      }
-      .lobby-brand { align-items: flex-start; }
-      #overlay-title h1 { font-size: clamp(38px, 4.4vw, 54px); }
-      #overlay-title .subtitle { font-size: 14px; max-width: 470px; }
-      #overlay-title .legend-grid,
-      #overlay-title .home-best-line { max-width: 470px; }
-      .lobby-panel { margin: 0; padding: 22px 20px; }
-    }
-
-    /* Mobile Landscape (short height): Compact 2-column split, zero scroll clipping */
+    /* Mobile Landscape (short viewport): compact 3-column fit with zero clipping */
     @media (orientation: landscape) and (max-height: 559px) {
       #overlay-title {
-        padding: calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+        padding: calc(4px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
       }
-      .lobby-shell { gap: 6px; max-width: 960px; }
-      .lobby-agent-pill { padding: 3px 9px; gap: 6px; }
-      .lobby-scrap-chip { font-size: 11px; }
-      #overlay-title .lang-toggle { padding: 4px 10px; font-size: 10.5px; }
-      .lobby-grid {
-        grid-template-columns: minmax(0, 0.95fr) minmax(290px, 390px);
-        gap: 14px;
-        align-items: center;
+      .lobby-hud-frame { inset: 4px 6px; }
+      .lobby-shell { padding: 3px 6px; }
+      .lobby-avatar { width: 30px; height: 30px; }
+      .lobby-agent-card { padding: 3px 9px 3px 4px; gap: 6px; }
+      #overlay-title .title-badge-chip { font-size: 9.5px; }
+      .lobby-scrap-row { font-size: 10.5px; }
+      #overlay-title .lang-toggle { padding: 4px 9px; font-size: 10px; }
+      .lobby-icon-btn { width: 28px; height: 28px; font-size: 13px; }
+      .lobby-stage {
+        grid-template-columns: minmax(165px, 0.88fr) minmax(130px, 1.0fr) minmax(245px, 310px);
+        gap: 8px;
+        padding: 0;
       }
-      .lobby-hero {
-        align-items: flex-start;
-        text-align: left;
-        gap: 6px;
-      }
-      .lobby-brand { align-items: flex-start; }
-      .lobby-kicker { font-size: 10px; letter-spacing: 0.2em; }
-      #overlay-title h1 { font-size: clamp(22px, 4.2vw, 32px); }
-      #overlay-title .subtitle { font-size: 11px; line-height: 1.32; }
-      #overlay-title .badge { font-size: 9.5px; padding: 2px 8px; }
-      #overlay-title .legend-grid { gap: 5px; }
-      #overlay-title .legend-item { padding: 5px 3px; border-radius: 9px; gap: 2px; }
-      #overlay-title .legend-item svg { width: 20px; height: 20px; }
-      #overlay-title .legend-name { font-size: 9.5px; }
-      #overlay-title .legend-desc { display: none; }
-      #overlay-title .home-best-line { padding: 5px 9px; font-size: 10.5px; }
-      .lobby-panel { padding: 11px 12px; border-radius: 15px; margin: 0; }
-      #overlay-title .entry-row { gap: 6px; margin-bottom: 7px; }
-      #overlay-title .entry-label { font-size: 10px; margin-bottom: 2px; }
-      #overlay-title .nick-input { padding: 6px 9px; font-size: 12.5px; border-radius: 8px; }
-      #overlay-title .channel-btn { padding: 5px 3px; border-radius: 8px; gap: 1px; }
+      .lobby-logo-wrap { max-width: 220px; }
+      .lobby-rank-strip { font-size: 9.5px; padding: 4px 9px; gap: 4px; }
+      .lobby-panel { padding: 9px 10px 8px; gap: 6px; }
+      #overlay-title .entry-label { font-size: 9px; }
+      #overlay-title .nick-input { padding: 5px 26px 5px 8px; font-size: 11.5px; }
+      #overlay-title .channel-btn { padding: 5px 2px; }
       #overlay-title .ch-name { font-size: 9.5px; }
-      #overlay-title .ch-meta { font-size: 9px; }
-      #overlay-title .revive-box { padding: 6px 8px; margin-bottom: 7px; gap: 3px; border-radius: 9px; }
-      #overlay-title .revive-title { font-size: 11.5px; }
+      #overlay-title .ch-meta { font-size: 8.5px; }
+      #overlay-title .lobby-ticket { padding: 5px 7px; gap: 4px; }
+      .ticket-icon { width: 24px; height: 24px; }
+      .ticket-icon svg { width: 15px; height: 15px; }
+      #overlay-title .revive-title { font-size: 10.5px; }
       #overlay-title .revive-desc { display: none; }
-      #overlay-title .revive-btn { padding: 6px 8px; font-size: 11px; border-radius: 8px; }
-      #overlay-title .revive-msg { font-size: 9.5px; min-height: 0; }
-      #overlay-title .home-actions { gap: 6px; }
-      #overlay-title .lobby-play-btn { padding: 9px 14px; font-size: 14px; border-radius: 10px; }
-      #overlay-title .home-sub-actions { gap: 5px; }
-      #overlay-title .home-sub-actions .home-rank-btn { padding: 6px 4px; font-size: 11px; border-radius: 9px; }
+      #overlay-title .revive-btn { padding: 4px 7px; font-size: 10px; }
+      .lobby-play-btn { padding: 7px 10px; }
+      .play-main { font-size: 16px; }
+      .play-sub { font-size: 8px; }
+      .play-chev { font-size: 18px; }
+      #overlay-title .lobby-sub-btns .home-rank-btn { padding: 5px 2px; font-size: 10px; }
     }
 
-    /* Mobile Portrait (narrow): Tight single-column card layout */
-    @media (orientation: portrait) and (max-width: 859px) {
-      #overlay-title .legend-desc { font-size: 9px; }
-      #overlay-title .subtitle { font-size: 11.5px; }
-      .lobby-panel { padding: 14px 13px; border-radius: 18px; }
-      #overlay-title .channel-btn .ch-name { font-size: 10px; line-height: 1.2; }
+    /* Mobile Portrait (vertical stack matching portrait mockup) */
+    @media (orientation: portrait) {
+      .lobby-shell { padding: 4px 4px; justify-content: flex-start; gap: 8px; }
+      .lobby-avatar { width: 34px; height: 34px; }
+      .lobby-stage {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+      }
+      .lobby-left {
+        align-items: center;
+        width: 100%;
+        gap: 4px;
+        margin-top: 2px;
+      }
+      .lobby-logo-wrap { max-width: 248px; }
+      .lobby-rank-strip { order: 3; font-size: 10.5px; padding: 5px 12px; }
+      .lobby-center-spacer {
+        flex: 1;
+        min-height: 150px;
+        width: 100%;
+      }
+      .lobby-panel {
+        max-width: 420px;
+        padding: 13px 13px 11px;
+        gap: 8px;
+      }
+      #overlay-title .lobby-ticket { padding: 7px 9px; }
+      #overlay-title .revive-desc { display: none; }
+      .lobby-play-btn { padding: 10px 12px; }
+      .play-main { font-size: 20px; }
     }
-    @media (orientation: portrait) and (max-height: 700px) {
-      #overlay-title .legend-grid { display: none; }
-      #overlay-title .subtitle { display: none; }
-      .lobby-shell { gap: 8px; }
-      .lobby-grid { gap: 8px; }
+    @media (orientation: portrait) and (max-height: 690px) {
+      .lobby-logo-wrap { max-width: 195px; }
+      .lobby-center-spacer { min-height: 90px; }
+      .lobby-panel { padding: 10px 11px 9px; gap: 6px; }
     }
   </style>
 </head>
@@ -682,81 +750,144 @@
     </div>
 
     <div class="overlay" id="overlay-title">
+      <div class="lobby-hud-frame" aria-hidden="true"></div>
       <div class="lobby-shell">
         <div class="lobby-topbar">
-          <div class="lobby-agent-pill">
-            <span id="home-title-preview" class="title-badge-chip" style="color:#94a3b8;">[신입 요원]</span>
-            <span class="lobby-scrap-chip">⚙ <strong id="home-scrap">0</strong></span>
+          <div class="lobby-agent-card">
+            <div class="lobby-avatar" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="40" height="40">
+                <rect width="48" height="48" rx="6" fill="#0c1a2e"/>
+                <path d="M10 46 C10 34 16 30 24 30 C32 30 38 34 38 46" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+                <path d="M15 21 C15 12 19 8 24 8 C29 8 33 12 33 21 L32 28 C30 31 27 32 24 32 C21 32 18 31 16 28 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+                <path d="M17 18 L31 18 L29.5 23.5 L18.5 23.5 Z" fill="#22d3ee"/>
+                <path d="M18.5 19.2 L25 19.2 L23.5 21.5 L18.5 21.5 Z" fill="#a5f3fc" opacity="0.75"/>
+                <path d="M19 26.5 L29 26.5" stroke="#475569" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="lobby-agent-info">
+              <div class="lobby-agent-top">
+                <span id="home-title-preview" class="title-badge-chip" style="color:#67e8f9;">[신입 요원]</span>
+              </div>
+              <div class="lobby-scrap-row">
+                <span class="lobby-scrap-lbl">SCRAP:</span>
+                <strong id="home-scrap">0</strong>
+                <span style="color:#67e8f9;">⚙</span>
+              </div>
+            </div>
           </div>
-          <button type="button" class="lang-toggle" id="btn-lang-toggle">KO / EN</button>
+
+          <div class="lobby-top-actions">
+            <button type="button" class="lang-toggle" id="btn-lang-toggle">KO / EN</button>
+            <button type="button" class="lobby-icon-btn" id="btn-lobby-mute" aria-label="Sound">🔊</button>
+          </div>
         </div>
 
-        <div class="lobby-grid">
-          <section class="lobby-hero">
-            <div class="badge"><span class="dot"></span>LIVE MULTIPLAYER</div>
-            <div class="lobby-brand">
-              <span class="lobby-kicker">DRONE EVADE</span>
-              <h1>자폭드론 피하기</h1>
+        <div class="lobby-stage">
+          <div class="lobby-left">
+            <div class="lobby-logo-wrap">
+              <svg class="lobby-logo-svg" viewBox="0 0 360 154" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DRONE EVADE">
+                <defs>
+                  <linearGradient id="deCyan" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#e0f2fe"/>
+                    <stop offset="48%" stop-color="#67e8f9"/>
+                    <stop offset="100%" stop-color="#06b6d4"/>
+                  </linearGradient>
+                  <linearGradient id="deRed" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ffe4e6"/>
+                    <stop offset="45%" stop-color="#fb7185"/>
+                    <stop offset="100%" stop-color="#e11d48"/>
+                  </linearGradient>
+                </defs>
+                <!-- neon bracket accents -->
+                <path d="M18 68 L30 14 L292 14 L288 22" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
+                <path d="M294 24 L318 24 L306 72" fill="none" stroke="#22d3ee" stroke-width="2.2" opacity="0.8"/>
+                <path d="M36 122 L52 72 L326 72 L310 124 L290 124" fill="none" stroke="#f43f5e" stroke-width="2.6" opacity="0.9"/>
+                <path d="M28 124 L132 124" fill="none" stroke="#22d3ee" stroke-width="2.5"/>
+                <!-- angled hazard ticks -->
+                <g fill="#f43f5e" opacity="0.9">
+                  <polygon points="36,130 48,130 40,141 28,141"/>
+                  <polygon points="54,130 66,130 58,141 46,141"/>
+                  <polygon points="72,130 84,130 76,141 64,141"/>
+                  <polygon points="90,130 102,130 94,141 82,141"/>
+                  <polygon points="108,130 120,130 112,141 100,141"/>
+                </g>
+                <!-- DRONE text -->
+                <text x="176" y="64" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-style="italic" font-size="60" letter-spacing="2" fill="url(#deCyan)" stroke="#083344" stroke-width="2.5">DRONE</text>
+                <!-- EVADE text -->
+                <text x="184" y="118" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-style="italic" font-size="58" letter-spacing="3" fill="url(#deRed)" stroke="#4c0519" stroke-width="2.5">EVADE</text>
+                <!-- tag pill -->
+                <polygon points="136,127 294,127 284,146 126,146" fill="rgba(8,14,28,0.88)" stroke="#22d3ee" stroke-width="1.3"/>
+                <text x="210" y="140.5" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="10.5" letter-spacing="1.6" fill="#bae6fd">자폭드론 피하기</text>
+              </svg>
             </div>
-            <p class="subtitle">실시간 채널에서 다른 요원들과 함께 자폭드론을 피하고 오늘·이번 주 랭킹에 도전하세요.</p>
+            <h1 class="sr-only-title">자폭드론 피하기</h1>
 
-            <div class="legend-grid">
-              <div class="legend-item leg-fpv">
-                <svg width="28" height="28" viewBox="-16 -16 32 32"><line x1="-8" y1="-8" x2="8" y2="8" stroke="#f97316" stroke-width="2.2"/><line x1="8" y1="-8" x2="-8" y2="8" stroke="#f97316" stroke-width="2.2"/><circle cx="-8" cy="-8" r="4" fill="none" stroke="#fdba74"/><circle cx="8" cy="-8" r="4" fill="none" stroke="#fdba74"/><circle cx="-8" cy="8" r="4" fill="none" stroke="#fdba74"/><circle cx="8" cy="8" r="4" fill="none" stroke="#fdba74"/><rect x="-4" y="-5.5" width="8" height="11" rx="2.5" fill="#f97316"/></svg>
-                <span class="legend-name">추적형 FPV</span><span class="legend-desc">4익 쿼드·유도</span>
-              </div>
-              <div class="legend-item leg-delta">
-                <svg width="28" height="28" viewBox="-16 -16 32 32"><polygon points="0,-13 11,8 0,4 -11,8" fill="#f43f5e"/><polygon points="0,4.5 -3,12 0,9.5 3,12" fill="#fb923c"/></svg>
-                <span class="legend-name">요격형 델타</span><span class="legend-desc">날개형·고속</span>
-              </div>
-              <div class="legend-item leg-hexa">
-                <svg width="28" height="28" viewBox="-18 -18 36 36"><circle cx="0" cy="0" r="10" fill="none" stroke="#c084fc" stroke-dasharray="3 4" stroke-width="3"/><circle cx="0" cy="0" r="6.5" fill="#581c87" stroke="#c084fc" stroke-width="1.5"/><circle cx="0" cy="0" r="2.8" fill="#ef4444"/></svg>
-                <span class="legend-name">중형 헥사</span><span class="legend-desc">6익·광역 폭발</span>
-              </div>
+            <div class="lobby-rank-strip">
+              <span class="rank-chip-item"><span class="rc-ico gold">🏆</span> <span id="lbl-today-top">오늘 1위</span> <strong style="color:#fde68a;" id="home-daily-top">-</strong></span>
+              <span class="rc-sep">/</span>
+              <span class="rank-chip-item"><span class="rc-ico coral">🏆</span> <span id="lbl-week-top">주간 1위</span> <strong style="color:#67e8f9;" id="home-weekly-top">-</strong></span>
             </div>
+          </div>
 
-            <div class="home-best-line">
-              <span>오늘 1위: <strong style="color:#fde68a;" id="home-daily-top">-</strong></span>
-              <span>이번 주 1위: <strong style="color:#22d3ee;" id="home-weekly-top">-</strong></span>
-            </div>
-          </section>
+          <div class="lobby-center-spacer" aria-hidden="true"></div>
 
-          <section class="card lobby-panel">
-            <div class="entry-row">
-              <div>
-                <label class="entry-label" for="nick-input">닉네임</label>
+          <section class="lobby-panel">
+            <span class="lp-corner tl"></span><span class="lp-corner tr"></span>
+            <span class="lp-corner bl"></span><span class="lp-corner br"></span>
+
+            <div class="lp-field">
+              <label class="entry-label" for="nick-input">닉네임</label>
+              <div class="lp-nick-wrap">
                 <input class="nick-input" id="nick-input" type="text" maxlength="10" placeholder="닉네임 입력" />
+                <span class="lp-edit-ico" aria-hidden="true">✎</span>
               </div>
-              <div>
-                <span class="entry-label">접속 채널 선택</span>
-                <div class="channel-list" id="channel-list">
-                  <button type="button" class="channel-btn active" data-ch="kr-1"><span class="ch-name">채널 1 · 서울 (사막기지)</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-1">0/20</span></span></button>
-                  <button type="button" class="channel-btn" data-ch="kr-2"><span class="ch-name">채널 2 · 부산 (사막기지)</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-2">0/20</span></span></button>
-                  <button type="button" class="channel-btn" data-ch="hard"><span class="ch-name">과부하 · x1.3 (야간광장)</span><span class="ch-meta"><span class="ch-dot hard"></span><span id="ch-cnt-hard">0/20</span></span></button>
+            </div>
+
+            <div class="lp-field">
+              <span class="entry-label">접속 채널 선택</span>
+              <div class="channel-list" id="channel-list">
+                <button type="button" class="channel-btn active" data-ch="kr-1"><span class="ch-name">SEOUL</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-1">0/20</span></span></button>
+                <button type="button" class="channel-btn" data-ch="kr-2"><span class="ch-name">BUSAN</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-kr-2">0/20</span></span></button>
+                <button type="button" class="channel-btn" data-ch="hard"><span class="ch-name">OVERLOAD</span><span class="ch-meta"><span class="ch-dot hard"></span><span>x1.3 · </span><span id="ch-cnt-hard">0/20</span></span></button>
+              </div>
+            </div>
+
+            <div class="revive-box inactive lobby-ticket" id="revive-box">
+              <div class="ticket-main">
+                <div class="ticket-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linejoin="round">
+                    <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z"/>
+                    <path d="M12 9v3l2 1.5" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="ticket-info">
+                  <div class="revive-head">
+                    <span class="revive-title" id="revive-title">5분 부활권</span>
+                    <span id="revive-right" style="display:flex;align-items:center;gap:5px;">
+                      <span class="revive-badge" id="revive-badge" style="display:none;">ACTIVE</span>
+                      <span class="revive-timer" id="revive-timer" style="display:none;">05:00</span>
+                    </span>
+                  </div>
+                  <div class="revive-desc" id="revive-desc">매 판 1회 자동 리스폰</div>
                 </div>
               </div>
-            </div>
-
-            <div class="revive-box inactive" id="revive-box">
-              <div class="revive-head">
-                <span class="revive-title" id="revive-title">5분 부활권</span>
-                <span id="revive-right" style="display:flex;align-items:center;gap:6px;">
-                  <span class="revive-badge" id="revive-badge" style="display:none;">ACTIVE</span>
-                  <span class="revive-timer" id="revive-timer" style="display:none;">05:00</span>
-                </span>
-              </div>
-              <div class="revive-desc" id="revive-desc">광고를 시청하고 5분 동안 매 판 1회 자동 리스폰하세요.</div>
               <button type="button" class="revive-btn" id="btn-watch-revive"><span>▶</span><span>광고 보고 부활권 받기</span></button>
               <div class="revive-msg" id="revive-msg"></div>
             </div>
 
-            <div class="home-actions">
-              <button class="primary-btn lobby-play-btn" id="btn-start">채널 합류 · 시작</button>
-              <div class="home-sub-actions">
-                <button type="button" class="home-rank-btn" id="btn-home-profile">👤 프로필</button>
-                <button type="button" class="home-rank-btn" id="btn-home-locker">🎨 장비</button>
-                <button type="button" class="home-rank-btn" id="btn-home-rank">🏆 랭킹</button>
-              </div>
+            <button class="lobby-play-btn" id="btn-start" type="button">
+              <span class="play-chev">»</span>
+              <span class="play-center">
+                <span class="play-main" id="play-main-txt">PLAY</span>
+                <span class="play-sub" id="play-sub-txt">채널 합류 · 시작</span>
+              </span>
+              <span class="play-chev">«</span>
+            </button>
+
+            <div class="home-sub-actions lobby-sub-btns">
+              <button type="button" class="home-rank-btn" id="btn-home-profile">👤 프로필</button>
+              <button type="button" class="home-rank-btn" id="btn-home-locker">📦 장비</button>
+              <button type="button" class="home-rank-btn" id="btn-home-rank">🏆 랭킹</button>
             </div>
           </section>
         </div>
@@ -3628,7 +3759,7 @@
         setTxt('.channel-btn[data-ch="kr-1"] .ch-name', t.ch1);
         setTxt('.channel-btn[data-ch="kr-2"] .ch-name', t.ch2);
         setTxt('.channel-btn[data-ch="hard"] .ch-name', t.ch3);
-        setTxt('#btn-start', t.btnStart);
+        setTxt('#play-sub-txt', t.btnStart);
         setTxt('#btn-home-profile', t.btnProfile);
         setTxt('#btn-home-locker', t.btnLocker);
         setTxt('#btn-home-rank', t.btnRank);
@@ -3654,6 +3785,13 @@
       const btnLang = document.getElementById('btn-lang-toggle');
       if (btnLang) {
         btnLang.addEventListener('click', () => applyLang(currentLang === 'ko' ? 'en' : 'ko'));
+      }
+      const btnLobbyMute = document.getElementById('btn-lobby-mute');
+      const btnHudMute = document.getElementById('btn-mute');
+      if (btnLobbyMute && btnHudMute) {
+        const syncMuteIcon = () => { btnLobbyMute.textContent = btnHudMute.textContent; };
+        btnLobbyMute.addEventListener('click', () => { btnHudMute.click(); syncMuteIcon(); });
+        btnHudMute.addEventListener('click', () => setTimeout(syncMuteIcon, 0));
       }
       applyLang(currentLang);
 
