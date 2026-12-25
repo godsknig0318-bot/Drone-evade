@@ -179,6 +179,21 @@
     .title-badge-chip { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid currentColor; background: rgba(2,6,23,0.65); }
     .over-reward { margin: 8px 0 12px; padding: 9px 11px; border-radius: 10px; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.32); font-size: 12px; color: #fde68a; text-align: left; }
     .over-unlocks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+    .revive-box { margin: 10px 0 11px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(16,185,129,0.38); background: rgba(6,78,59,0.22); text-align: left; display: flex; flex-direction: column; gap: 6px; }
+    .revive-box.inactive { border-color: rgba(56,189,248,0.34); background: rgba(15,23,42,0.68); }
+    .revive-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .revive-title { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .revive-badge { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(16,185,129,0.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); }
+    .revive-timer { font-size: 14px; font-weight: 900; color: #6ee7b7; font-variant-numeric: tabular-nums; }
+    .revive-desc { font-size: 11.5px; color: rgba(203,213,225,0.88); line-height: 1.35; }
+    .revive-btn { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.55); background: rgba(14,165,233,0.22); color: #e0f2fe; font-size: 12.5px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .revive-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .revive-msg { font-size: 11px; color: #fde68a; min-height: 14px; }
+    #mock-ad-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(2,6,23,0.88); display: flex; align-items: center; justify-content: center; padding: 18px; }
+    #mock-ad-overlay.hidden { display: none; }
+    .mock-ad-card { width: min(340px, 92vw); padding: 18px; border-radius: 16px; border: 1px solid rgba(251,191,36,0.45); background: #0f172a; text-align: center; }
+    .mock-ad-bar { width: 100%; height: 8px; border-radius: 999px; background: rgba(148,163,184,0.22); overflow: hidden; margin: 12px 0; }
+    .mock-ad-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #10b981); transition: width 0.1s linear; }
     .locker-preview-wrap { position: relative; width: 100%; height: 108px; margin-bottom: 10px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(56,189,248,0.35); background: radial-gradient(circle at 60% 50%, #1e293b 0%, #090e1a 78%); }
     #locker-preview-canvas { width: 100%; height: 100%; display: block; }
     .locker-preview-label { position: absolute; left: 9px; bottom: 7px; font-size: 11px; font-weight: 800; color: #e2e8f0; background: rgba(2,6,23,0.68); border: 1px solid rgba(148,163,184,0.22); border-radius: 7px; padding: 2px 8px; pointer-events: none; }
@@ -268,6 +283,7 @@
     <div id="status-bars">
       <div class="status-chip" id="chip-emp" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;"><span>EMP</span><div class="status-bar-track"><div class="status-bar-fill" id="fill-emp" style="background:#10b981;"></div></div></div>
       <div class="status-chip" id="chip-speed" style="border-color:rgba(251,191,36,0.55);color:#fde68a;"><span>SPD</span><div class="status-bar-track"><div class="status-bar-fill" id="fill-speed" style="background:#fbbf24;"></div></div></div>
+      <div class="status-chip" id="chip-revive" style="border-color:rgba(16,185,129,0.65);color:#6ee7b7;"><span>♻ 자동부활 대기</span></div>
     </div>
     <div id="rank-widget" style="display:none;">
       <button id="rank-toggle" type="button">🏆 순위</button>
@@ -343,6 +359,19 @@
         <div class="home-scrap-bar">
           <span>내 스크랩: <strong id="home-scrap">0</strong> ⚙</span>
           <span id="home-title-preview" class="title-badge-chip" style="color:#94a3b8;">[신입 요원]</span>
+        </div>
+
+        <div class="revive-box inactive" id="revive-box">
+          <div class="revive-head">
+            <span class="revive-title" id="revive-title">5분 부활권</span>
+            <span id="revive-right" style="display:flex;align-items:center;gap:6px;">
+              <span class="revive-badge" id="revive-badge" style="display:none;">ACTIVE</span>
+              <span class="revive-timer" id="revive-timer" style="display:none;">05:00</span>
+            </span>
+          </div>
+          <div class="revive-desc" id="revive-desc">광고를 시청하고 5분 동안 매 판 1회 자동 부활하세요.</div>
+          <button type="button" class="revive-btn" id="btn-watch-revive"><span>▶</span><span>광고 보고 부활권 받기</span></button>
+          <div class="revive-msg" id="revive-msg"></div>
         </div>
 
         <div class="home-actions">
@@ -857,6 +886,7 @@
           document.getElementById('fill-emp').style.width = `${Math.min(100, ((snap.empSlowTime || 0) / 3.2) * 100)}%`;
           document.getElementById('chip-speed').classList.toggle('show', mySpeedBoost > 0);
           document.getElementById('fill-speed').style.width = `${Math.min(100, (mySpeedBoost / 4.5) * 100)}%`;
+          document.getElementById('chip-revive').classList.toggle('show', !!me.reviveReady);
           const ratio = Math.max(0, Math.min(1, 1 - me.dashCd / 2.0));
           document.getElementById('dash-cooldown-bar').style.height = `${ratio * 100}%`;
           document.getElementById('dash-btn').classList.toggle('cooling', me.dashCd > 0);
@@ -965,6 +995,15 @@
               beep(480, 1080, 0.18, 'sawtooth', 0.08);
               floatTexts.push({ x: ev.x, y: ev.y - 20, text: '속도 부스트!', color: '#fbbf24', life: 0.95, maxLife: 0.95 });
             }
+          } else if (ev.kind === 'revive') {
+            if (ev.id === myId) {
+              beep(440, 980, 0.28, 'triangle', 0.14);
+              setTimeout(() => beep(660, 1240, 0.22, 'sine', 0.11), 90);
+              shakeMag = 8; shakeTime = 0.26;
+            }
+            shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 230, color: '#10b981', width: 3.5, life: 0.55, maxLife: 0.55 });
+            shockwaves.push({ x: ev.x, y: ev.y, r: 6, maxR: 165, color: '#fde047', width: 2.2, life: 0.42, maxLife: 0.42 });
+            floatTexts.push({ x: ev.x, y: ev.y - 26, text: ev.id === myId ? '자동 부활!' : `${ev.name} 부활!`, color: '#6ee7b7', life: 1.25, maxLife: 1.25 });
           } else if (ev.kind === 'shieldBreak') {
             beep(720, 180, 0.25, 'triangle', 0.12);
             shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 185, color: '#38bdf8', life: 0.42, maxLife: 0.42 });
@@ -2452,8 +2491,203 @@
 
         requestAnimationFrame(frame);
       }
+      // --- Persistent Client ID & Rewarded Ad Adapter (5-Min Auto-Revive Pass) ---
+      function ensureClientId() {
+        try {
+          let cid = localStorage.getItem('drone_client_id') || '';
+          if (!cid) {
+            cid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('cid_' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+            localStorage.setItem('drone_client_id', cid);
+          }
+          return cid;
+        } catch { return ''; }
+      }
+
+      const reviveState = {
+        active: false,
+        expiresLocalMs: 0,
+        usesLeft: null,
+        adMode: 'mock',
+        busy: false,
+        message: ''
+      };
+
+      function formatMMSS(ms) {
+        const total = Math.max(0, Math.ceil(ms / 1000));
+        const m = String(Math.floor(total / 60)).padStart(2, '0');
+        const s = String(total % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function renderReviveUI() {
+        const box = document.getElementById('revive-box');
+        const title = document.getElementById('revive-title');
+        const badge = document.getElementById('revive-badge');
+        const timer = document.getElementById('revive-timer');
+        const desc = document.getElementById('revive-desc');
+        const btn = document.getElementById('btn-watch-revive');
+        const msg = document.getElementById('revive-msg');
+        if (!box) return;
+
+        const remMs = reviveState.expiresLocalMs - Date.now();
+        const isActive = reviveState.active && remMs > 0;
+        box.classList.toggle('inactive', !isActive);
+        if (isActive) {
+          title.textContent = '부활권 활성화';
+          badge.style.display = 'inline-block';
+          timer.style.display = 'inline-block';
+          timer.textContent = formatMMSS(remMs);
+          desc.textContent = reviveState.usesLeft !== null
+            ? `남은 시간 동안 자동 부활 (잔여 ${reviveState.usesLeft}회)`
+            : '남은 시간 동안 매 판 1회 자동으로 부활합니다.';
+          btn.style.display = 'none';
+        } else {
+          reviveState.active = false;
+          title.textContent = '5분 부활권';
+          badge.style.display = 'none';
+          timer.style.display = 'none';
+          desc.textContent = '광고를 시청하고 5분 동안 매 판 1회 자동 부활하세요.';
+          btn.style.display = 'flex';
+          if (reviveState.adMode === 'disabled' || reviveState.adMode === 'unavailable') {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span><span>광고 준비 중</span>';
+          } else if (reviveState.busy) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span><span>광고 로딩 중...</span>';
+          } else {
+            btn.disabled = false;
+            btn.innerHTML = `<span>▶</span><span>${reviveState.adMode === 'mock' ? '광고 보고 부활권 받기 (테스트)' : '광고 보고 부활권 받기'}</span>`;
+          }
+        }
+        msg.textContent = reviveState.message || '';
+      }
+
+      const AdAdapter = {
+        showRewarded(mode) {
+          return new Promise((resolve) => {
+            if (mode === 'crazygames' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad) {
+              const prevMuted = muted;
+              window.CrazyGames.SDK.ad.requestAd('rewarded', {
+                adStarted: () => { muted = true; },
+                adError: () => { muted = prevMuted; resolve({ completed: false, error: '광고를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' }); },
+                adFinished: () => { muted = prevMuted; resolve({ completed: true }); }
+              });
+              return;
+            }
+            if (mode === 'mock') {
+              const ov = document.getElementById('mock-ad-overlay');
+              const fill = document.getElementById('mock-ad-fill');
+              const sec = document.getElementById('mock-ad-sec');
+              const btnCancel = document.getElementById('btn-mock-cancel');
+              const btnFinish = document.getElementById('btn-mock-finish');
+              ov.classList.remove('hidden');
+              btnFinish.disabled = true;
+              btnFinish.style.opacity = '0.5';
+              fill.style.width = '0%';
+              const startAt = Date.now();
+              const dur = 2000;
+              const iv = setInterval(() => {
+                const elapsed = Date.now() - startAt;
+                const pct = Math.min(100, (elapsed / dur) * 100);
+                fill.style.width = `${pct}%`;
+                const left = Math.max(0, (dur - elapsed) / 1000).toFixed(1);
+                if (elapsed >= dur) {
+                  clearInterval(iv);
+                  sec.textContent = '시청 완료! 버튼을 눌러 지급받으세요.';
+                  btnFinish.disabled = false;
+                  btnFinish.style.opacity = '1';
+                } else {
+                  sec.textContent = `시청 중... ${left}초`;
+                }
+              }, 80);
+              const cleanup = () => {
+                clearInterval(iv);
+                ov.classList.add('hidden');
+                btnCancel.onclick = null;
+                btnFinish.onclick = null;
+              };
+              btnCancel.onclick = () => { cleanup(); resolve({ completed: false, error: '광고가 중도 종료되어 부활권이 지급되지 않았습니다.' }); };
+              btnFinish.onclick = () => { cleanup(); resolve({ completed: true }); };
+              return;
+            }
+            resolve({ completed: false, error: '현재 광고를 이용할 수 없습니다.' });
+          });
+        }
+      };
+
+      function applyPassStatus(st) {
+        if (!st) return;
+        reviveState.active = !!st.active;
+        reviveState.expiresLocalMs = st.active ? (Date.now() + Math.max(0, st.remainingMs || 0)) : 0;
+        reviveState.usesLeft = st.usesLeft === undefined ? null : st.usesLeft;
+        reviveState.adMode = st.adMode || reviveState.adMode;
+        renderReviveUI();
+      }
+
+      socket.on('revivePass:status', (st) => applyPassStatus(st));
+      socket.on('revivePass:granted', (st) => {
+        reviveState.busy = false;
+        reviveState.message = st && st.isTest ? '테스트 모드로 5분 부활권이 활성화되었습니다.' : '5분 부활권이 활성화되었습니다!';
+        applyPassStatus(st);
+      });
+      socket.on('revivePass:adError', (err) => {
+        reviveState.busy = false;
+        reviveState.message = (err && err.message) || '광고 요청에 실패했습니다.';
+        renderReviveUI();
+      });
+      socket.on('revivePass:adReady', async (payload) => {
+        if (!payload || !payload.nonce) {
+          reviveState.busy = false;
+          reviveState.message = '광고 토큰 발급에 실패했습니다.';
+          renderReviveUI();
+          return;
+        }
+        const res = await AdAdapter.showRewarded(payload.adMode || reviveState.adMode);
+        if (!res.completed) {
+          reviveState.busy = false;
+          reviveState.message = res.error || '광고가 취소되었습니다.';
+          socket.emit('revivePass:claimAd', { clientId: ensureClientId(), nonce: payload.nonce, completed: false });
+          renderReviveUI();
+          return;
+        }
+        socket.emit('revivePass:claimAd', { clientId: ensureClientId(), nonce: payload.nonce, completed: true });
+      });
+
+      const btnWatchRevive = document.getElementById('btn-watch-revive');
+      if (btnWatchRevive) {
+        btnWatchRevive.addEventListener('click', () => {
+          if (reviveState.busy || reviveState.active) return;
+          reviveState.busy = true;
+          reviveState.message = '';
+          renderReviveUI();
+          socket.emit('revivePass:requestAd', { clientId: ensureClientId() });
+        });
+      }
+
+      socket.on('connect', () => {
+        socket.emit('revivePass:sync', { clientId: ensureClientId() });
+      });
+      if (socket.connected) socket.emit('revivePass:sync', { clientId: ensureClientId() });
+      setInterval(() => {
+        if (reviveState.active) renderReviveUI();
+      }, 500);
+      renderReviveUI();
+
       requestAnimationFrame(frame);
     })();
   </script>
+  <div id="mock-ad-overlay" class="hidden">
+    <div class="mock-ad-card">
+      <div style="font-size:11px;font-weight:800;color:#fde68a;letter-spacing:0.06em;">TEST MODE · 모의 광고</div>
+      <h2 style="margin:6px 0 4px;font-size:18px;color:#f8fafc;">보상형 광고 테스트</h2>
+      <p style="font-size:12px;color:#cbd5e1;margin:0;">실제 SDK 연결 전 테스트용 모의 재생 화면입니다.</p>
+      <div class="mock-ad-bar"><div class="mock-ad-fill" id="mock-ad-fill"></div></div>
+      <div id="mock-ad-sec" style="font-size:13px;font-weight:800;color:#38bdf8;margin-bottom:12px;">시청 중... 2.0초</div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="secondary-btn" id="btn-mock-cancel" style="margin:0;">중도 종료</button>
+        <button type="button" class="primary-btn" id="btn-mock-finish" disabled style="opacity:0.5;">완료 지급</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

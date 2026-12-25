@@ -346,6 +346,89 @@ function spawnDroneInChannel(ch, typeOverride = null) {
   });
 }
 
+// --- 5-Minute Auto-Revive Pass & Rewarded Ad Config ---
+const PASS_DURATION_MS = 5 * 60 * 1000;
+const PASS_MAX_USES = null; // null = unlimited uses within 5m (e.g., set to 3 to cap)
+const AD_MODE = String(process.env.AD_MODE || 'mock').toLowerCase(); // 'mock' | 'disabled' | 'crazygames'
+const AD_COOLDOWN_MS = 30 * 1000;
+const AD_DAILY_CAP = 20;
+const revivePasses = new Map(); // clientId -> { expiresAt, usesLeft, lastGrantedAt, dailyDate, dailyCount, activeNonce, nonceIssuedAt }
+
+function getKstDateStr() {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function getOrCreatePassRecord(clientId) {
+  let rec = revivePasses.get(clientId);
+  if (!rec) {
+    rec = {
+      expiresAt: 0,
+      usesLeft: PASS_MAX_USES,
+      lastGrantedAt: 0,
+      dailyDate: getKstDateStr(),
+      dailyCount: 0,
+      activeNonce: null,
+      nonceIssuedAt: 0
+    };
+    revivePasses.set(clientId, rec);
+  }
+  const today = getKstDateStr();
+  if (rec.dailyDate !== today) {
+    rec.dailyDate = today;
+    rec.dailyCount = 0;
+  }
+  return rec;
+}
+
+function getPassStatus(clientId) {
+  const now = Date.now();
+  const safeId = sanitizeClientId(clientId);
+  if (!safeId) {
+    return { active: false, remainingMs: 0, usesLeft: PASS_MAX_USES, adMode: AD_MODE, serverNow: now, cooldownMs: 0 };
+  }
+  const rec = getOrCreatePassRecord(safeId);
+  const hasTime = rec.expiresAt > now;
+  const hasUses = PASS_MAX_USES === null || (rec.usesLeft || 0) > 0;
+  const active = hasTime && hasUses;
+  const remainingMs = active ? Math.max(0, rec.expiresAt - now) : 0;
+  const cooldownMs = Math.max(0, AD_COOLDOWN_MS - (now - (rec.lastGrantedAt || 0)));
+  return {
+    active,
+    remainingMs,
+    usesLeft: PASS_MAX_USES === null ? null : Math.max(0, rec.usesLeft || 0),
+    adMode: AD_MODE,
+    serverNow: now,
+    cooldownMs,
+    dailyLeft: Math.max(0, AD_DAILY_CAP - (rec.dailyCount || 0))
+  };
+}
+
+function isPassActiveForClient(clientId) {
+  const safeId = sanitizeClientId(clientId);
+  if (!safeId) return false;
+  const rec = revivePasses.get(safeId);
+  if (!rec) return false;
+  return rec.expiresAt > Date.now() && (PASS_MAX_USES === null || (rec.usesLeft || 0) > 0);
+}
+
+function consumePassUseIfCapped(clientId) {
+  if (PASS_MAX_USES === null) return;
+  const safeId = sanitizeClientId(clientId);
+  if (!safeId) return;
+  const rec = revivePasses.get(safeId);
+  if (rec && rec.usesLeft > 0) rec.usesLeft -= 1;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  const today = getKstDateStr();
+  for (const [cid, rec] of revivePasses.entries()) {
+    if (rec.expiresAt < now - 60000 && rec.dailyDate !== today && (!rec.activeNonce || now - rec.nonceIssuedAt > 180000)) {
+      revivePasses.delete(cid);
+    }
+  }
+}, 5 * 60 * 1000).unref();
+
 function detonateDrone(ch, drone, byChain = false, creditPlayer = null, depth = 0, chainTracker = null) {
   if (drone.dead) return;
   drone.dead = true;
@@ -407,6 +490,21 @@ function damagePlayer(ch, p) {
       if (dist < 220) {
         d.x = Math.max(24, Math.min(WORLD_W - 24, d.x + (dx / dist) * 115));
         d.y = Math.max(24, Math.min(WORLD_H - 24, d.y + (dy / dist) * 115));
+      }
+    }
+    return;
+  }
+  if (p.hasRevivePass && !p.reviveUsed) {
+    p.reviveUsed = true;
+    p.invulnTime = 3.0;
+    consumePassUseIfCapped(p.clientId);
+    ch.events.push({ kind: 'revive', id: p.id, name: p.name, x: p.x, y: p.y });
+    for (const d of ch.drones) {
+      const dx = d.x - p.x, dy = d.y - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (dist < 240) {
+        d.x = Math.max(24, Math.min(WORLD_W - 24, d.x + (dx / dist) * 145));
+        d.y = Math.max(24, Math.min(WORLD_H - 24, d.y + (dy / dist) * 145));
       }
     }
     return;
@@ -670,6 +768,7 @@ setInterval(() => {
         alive: p.alive,
         invuln: p.invulnTime > 0,
         shield: p.shield || 0,
+        reviveReady: !!(p.hasRevivePass && !p.reviveUsed),
         speedBoost: Number((p.speedBoostTimer || 0).toFixed(2)),
         dash: p.dashTime > 0,
         dashCd: Number(p.dashCooldown.toFixed(2)),
@@ -759,6 +858,8 @@ io.on('connection', (socket) => {
       alive: true,
       invulnTime: 2.2,
       shield: 0,
+      hasRevivePass: isPassActiveForClient(clientId),
+      reviveUsed: false,
       speedBoostTimer: 0,
       dashTime: 0,
       dashCooldown: 0,
@@ -839,6 +940,71 @@ io.on('connection', (socket) => {
     ch.chatLog.push(msg);
     if (ch.chatLog.length > 25) ch.chatLog.shift();
     io.to(ch.id).emit('chat', msg);
+  });
+
+  socket.on('revivePass:sync', (payload = {}) => {
+    socket.emit('revivePass:status', getPassStatus(payload.clientId));
+  });
+
+  socket.on('revivePass:requestAd', (payload = {}) => {
+    const safeId = sanitizeClientId(payload.clientId);
+    if (!safeId) {
+      socket.emit('revivePass:adError', { message: '사용자 식별자를 확인할 수 없습니다.' });
+      return;
+    }
+    if (AD_MODE === 'disabled' || AD_MODE === 'unavailable') {
+      socket.emit('revivePass:adError', { message: '광고 준비 중입니다. 잠시 후 다시 시도해 주세요.' });
+      return;
+    }
+    const rec = getOrCreatePassRecord(safeId);
+    const now = Date.now();
+    if (now - (rec.lastGrantedAt || 0) < AD_COOLDOWN_MS) {
+      const waitSec = Math.ceil((AD_COOLDOWN_MS - (now - rec.lastGrantedAt)) / 1000);
+      socket.emit('revivePass:adError', { message: `${waitSec}초 후에 다시 받을 수 있습니다.` });
+      return;
+    }
+    if (rec.dailyCount >= AD_DAILY_CAP) {
+      socket.emit('revivePass:adError', { message: '오늘 부활권 지급 한도를 모두 사용했습니다.' });
+      return;
+    }
+    const nonce = `ad_${now}_${Math.random().toString(36).slice(2, 10)}`;
+    rec.activeNonce = nonce;
+    rec.nonceIssuedAt = now;
+    socket.emit('revivePass:adReady', { nonce, adMode: AD_MODE, expiresInMs: 120000 });
+  });
+
+  socket.on('revivePass:claimAd', (payload = {}) => {
+    const safeId = sanitizeClientId(payload.clientId);
+    const nonce = String(payload.nonce || '');
+    if (!safeId || !nonce) {
+      socket.emit('revivePass:adError', { message: '잘못된 보상 요청입니다.' });
+      return;
+    }
+    const rec = getOrCreatePassRecord(safeId);
+    const now = Date.now();
+    if (!rec.activeNonce || rec.activeNonce !== nonce || now - rec.nonceIssuedAt > 120000) {
+      socket.emit('revivePass:adError', { message: '유효하지 않거나 이미 사용된 광고 요청입니다.' });
+      return;
+    }
+    // Always consume nonce once so duplicate events cannot grant twice
+    rec.activeNonce = null;
+    rec.nonceIssuedAt = 0;
+
+    if (!payload.completed) {
+      socket.emit('revivePass:status', getPassStatus(safeId));
+      return;
+    }
+    if (now - (rec.lastGrantedAt || 0) < AD_COOLDOWN_MS || rec.dailyCount >= AD_DAILY_CAP) {
+      socket.emit('revivePass:adError', { message: '재지급 대기 시간이 지나지 않았거나 일일 한도를 초과했습니다.' });
+      return;
+    }
+    rec.expiresAt = now + PASS_DURATION_MS;
+    rec.usesLeft = PASS_MAX_USES;
+    rec.lastGrantedAt = now;
+    rec.dailyCount += 1;
+    const status = getPassStatus(safeId);
+    socket.emit('revivePass:status', status);
+    socket.emit('revivePass:granted', { ...status, isTest: AD_MODE === 'mock' });
   });
 
   socket.on('setCosmetic', (payload = {}) => {
