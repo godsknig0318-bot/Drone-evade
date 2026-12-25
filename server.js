@@ -488,6 +488,20 @@ const AD_COOLDOWN_MS = 30 * 1000;
 const AD_DAILY_CAP = 20;
 const revivePasses = new Map(); // clientId -> { expiresAt, usesLeft, lastGrantedAt, dailyDate, dailyCount, activeNonce, nonceIssuedAt }
 
+// --- Chat & Nickname Profanity / URL Filter ---
+const BAD_WORD_PATTERNS = [
+  /시[발팔빨]|씨[발팔빨]|ㅅㅂ|ㅆㅂ|병[신씬]|ㅂㅅ|존[나낙]|ㅈㄴ|개[새색]|지[랄롤]|ㅈㄹ|미[친칀]|꺼[져저]|뒤[져저]|느[금금]|닥[쳐처]/gi,
+  /\b(fuck|shit|bitch|asshole|nigger|nigga|faggot|retard|cunt|dick|pussy|bastard|whore|slut|kys)\b/gi,
+  /(https?:\/\/|www\.|discord\.gg\/|t\.me\/)/gi
+];
+function filterBadWords(str) {
+  let out = String(str || '');
+  for (const re of BAD_WORD_PATTERNS) {
+    out = out.replace(re, (m) => '*'.repeat(Math.min(6, Math.max(2, m.length))));
+  }
+  return out;
+}
+
 function getKstDateStr() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -1006,7 +1020,7 @@ io.on('connection', (socket) => {
     currentChId = ch.id;
     socket.join(ch.id);
 
-    const safeName = String(payload.name || '조종사').trim().slice(0, 10) || '조종사';
+    const safeName = filterBadWords(String(payload.name || 'Pilot').trim().slice(0, 10)) || 'Pilot';
     const clientId = sanitizeClientId(payload.clientId);
     if (clientId) renameRanksForClient(clientId, safeName);
     const color = PILOT_COLORS[Math.floor(Math.random() * PILOT_COLORS.length)];
@@ -1100,7 +1114,7 @@ io.on('connection', (socket) => {
     if (!ch) return;
     const p = ch.players.get(socket.id);
     if (!p) return;
-    const text = String(payload.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const text = filterBadWords(String(payload.text || '').replace(/\s+/g, ' ').trim().slice(0, 60));
     if (!text) return;
     lastChatAt = now;
     const msg = {

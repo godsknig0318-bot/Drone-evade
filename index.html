@@ -134,6 +134,9 @@
       background: var(--panel); border: 1px solid var(--panel-border); border-radius: 18px; padding: 24px 20px;
       text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.6);
     }
+    .lang-toggle { position: absolute; top: 14px; right: 14px; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.35); background: rgba(15,23,42,0.82); color: #e2e8f0; font-size: 11px; font-weight: 800; cursor: pointer; z-index: 2; }
+    .lang-toggle:hover { border-color: rgba(56,189,248,0.65); color: #38bdf8; }
+    #overlay-title .card { position: relative; }
     .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; font-size: 11px; font-weight: 700; margin-bottom: 10px; }
     .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
     h1 { font-size: 26px; font-weight: 800; color: #f8fafc; margin-bottom: 6px; }
@@ -351,6 +354,7 @@
 
     <div class="overlay" id="overlay-title">
       <div class="card">
+        <button type="button" class="lang-toggle" id="btn-lang-toggle">KO / EN</button>
         <div class="badge"><span class="dot"></span>LIVE MULTIPLAYER</div>
         <h1>자폭드론 피하기</h1>
         <p class="subtitle">실시간 채널에서 다른 요원들과 함께 자폭드론을 피하고 오늘·이번 주 랭킹에 도전하세요.</p>
@@ -3184,6 +3188,134 @@
         if (reviveState.active) renderReviveUI();
       }, 500);
       renderReviveUI();
+
+      // --- Auto Browser Language Detection & KO/EN Toggle ---
+      const I18N = {
+        ko: {
+          title: '자폭드론 피하기',
+          subtitle: '실시간 채널에서 다른 요원들과 함께 자폭드론을 피하고 오늘·이번 주 랭킹에 도전하세요.',
+          nickLabel: '닉네임',
+          nickPlaceholder: '닉네임 입력',
+          chLabel: '접속 채널 선택',
+          ch1: '채널 1 · 서울 (사막기지)',
+          ch2: '채널 2 · 부산 (사막기지)',
+          ch3: '과부하 · x1.3 (야간광장)',
+          btnStart: '채널 합류 · 시작',
+          btnProfile: '👤 프로필',
+          btnLocker: '🎨 장비',
+          btnRank: '🏆 랭킹',
+          rankTitle: '전체 랭킹',
+          tabDaily: '오늘의 랭킹',
+          tabWeekly: '이번 주 랭킹',
+          modeScore: '점수 랭킹',
+          modeTime: '생존 시간 랭킹',
+          profTitle: '내 프로필',
+          lockerTitle: '장비 · 상점',
+          close: '닫기',
+          overTitle: '격추되었습니다',
+          chatToggle: '💬 채팅',
+          chatPlaceholder: '메시지 입력 (최대 60자)',
+          chatSend: '전송',
+          reviveTitle: '5분 부활권',
+          reviveActiveTitle: '부활권 활성화',
+          reviveDesc: '광고를 시청하고 5분 동안 매 판 1회 자동 리스폰하세요.',
+          reviveActiveDesc: '남은 시간 동안 매 판 1회 안전 위치로 자동 리스폰됩니다.',
+          reviveBtn: '광고 보고 부활권 받기',
+          reviveBtnTest: '광고 보고 부활권 받기 (테스트)',
+          reviveDisabled: '광고 준비 중',
+          controlHint: '이동: WASD / 방향키 / 드래그 · 대시: Space / Shift',
+          langBtn: 'EN'
+        },
+        en: {
+          title: 'Drone Evade',
+          subtitle: 'Dodge homing drones with players live and climb the daily & weekly rankings.',
+          nickLabel: 'Nickname',
+          nickPlaceholder: 'Enter nickname',
+          chLabel: 'Select Channel',
+          ch1: 'Channel 1 · Seoul (Desert)',
+          ch2: 'Channel 2 · Busan (Desert)',
+          ch3: 'Overload · x1.3 (Rainy Night)',
+          btnStart: 'Join · Play',
+          btnProfile: '👤 Profile',
+          btnLocker: '🎨 Locker',
+          btnRank: '🏆 Ranking',
+          rankTitle: 'Leaderboards',
+          tabDaily: 'Daily Top',
+          tabWeekly: 'Weekly Top',
+          modeScore: 'Score',
+          modeTime: 'Survival Time',
+          profTitle: 'My Profile',
+          lockerTitle: 'Locker · Shop',
+          close: 'Close',
+          overTitle: 'Shot Down',
+          chatToggle: '💬 Chat',
+          chatPlaceholder: 'Type message (max 60 chars)',
+          chatSend: 'Send',
+          reviveTitle: '5-Min Respawn Pass',
+          reviveActiveTitle: 'Pass Active',
+          reviveDesc: 'Watch an ad to get 1 auto-respawn per match for 5 minutes.',
+          reviveActiveDesc: 'You get 1 safe auto-respawn per match while active.',
+          reviveBtn: 'Watch Ad for Pass',
+          reviveBtnTest: 'Watch Ad for Pass (Test)',
+          reviveDisabled: 'Ad Unavailable',
+          controlHint: 'Move: WASD / Arrows / Drag · Dash: Space / Shift',
+          langBtn: 'KO'
+        }
+      };
+
+      function detectInitialLang() {
+        try {
+          const saved = localStorage.getItem('drone_lang');
+          if (saved === 'ko' || saved === 'en') return saved;
+        } catch {}
+        const nav = (navigator.language || (navigator.languages && navigator.languages[0]) || 'en').toLowerCase();
+        return nav.startsWith('ko') ? 'ko' : 'en';
+      }
+      let currentLang = detectInitialLang();
+
+      function applyLang(lang) {
+        currentLang = lang === 'ko' ? 'ko' : 'en';
+        try { localStorage.setItem('drone_lang', currentLang); } catch {}
+        document.documentElement.lang = currentLang;
+        const t = I18N[currentLang];
+        const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
+        setTxt('#overlay-title h1', t.title);
+        setTxt('#overlay-title .subtitle', t.subtitle);
+        setTxt('label[for="nick-input"]', t.nickLabel);
+        const ni = document.getElementById('nick-input'); if (ni) ni.placeholder = t.nickPlaceholder;
+        const chLabels = document.querySelectorAll('#overlay-title .entry-label');
+        if (chLabels[1]) chLabels[1].textContent = t.chLabel;
+        setTxt('.channel-btn[data-ch="kr-1"] .ch-name', t.ch1);
+        setTxt('.channel-btn[data-ch="kr-2"] .ch-name', t.ch2);
+        setTxt('.channel-btn[data-ch="hard"] .ch-name', t.ch3);
+        setTxt('#btn-start', t.btnStart);
+        setTxt('#btn-home-profile', t.btnProfile);
+        setTxt('#btn-home-locker', t.btnLocker);
+        setTxt('#btn-home-rank', t.btnRank);
+        setTxt('#overlay-ranking h1', t.rankTitle);
+        setTxt('.modal-rank-tab[data-mtab="daily"]', t.tabDaily);
+        setTxt('.modal-rank-tab[data-mtab="weekly"]', t.tabWeekly);
+        setTxt('.modal-rank-mode[data-mmode="score"]', t.modeScore);
+        setTxt('.modal-rank-mode[data-mmode="time"]', t.modeTime);
+        setTxt('#overlay-profile h1', t.profTitle);
+        setTxt('#overlay-locker h1', t.lockerTitle);
+        setTxt('#btn-close-ranking', t.close);
+        setTxt('#btn-close-profile', t.close);
+        setTxt('#btn-close-locker', t.close);
+        setTxt('#overlay-gameover h1', t.overTitle);
+        setTxt('#chat-toggle', t.chatToggle);
+        const ci = document.getElementById('chat-input'); if (ci) ci.placeholder = t.chatPlaceholder;
+        setTxt('#chat-send', t.chatSend);
+        setTxt('#control-hint', t.controlHint);
+        const lb = document.getElementById('btn-lang-toggle'); if (lb) lb.textContent = t.langBtn;
+        document.title = currentLang === 'ko' ? '자폭드론 피하기 — 실시간 멀티플레이' : 'Drone Evade — Live Multiplayer';
+      }
+
+      const btnLang = document.getElementById('btn-lang-toggle');
+      if (btnLang) {
+        btnLang.addEventListener('click', () => applyLang(currentLang === 'ko' ? 'en' : 'ko'));
+      }
+      applyLang(currentLang);
 
       requestAnimationFrame(frame);
     })();
