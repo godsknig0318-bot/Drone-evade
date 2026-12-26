@@ -3669,7 +3669,11 @@
           }
         }
 
-        // Real-time RTT Ping monitor (Socket.IO ack every 2s)
+
+      requestAnimationFrame(frame);
+      }
+
+      // Real-time RTT Ping monitor (single top-level 3.5s clock, OUTSIDE frame())
       var smoothedPing = null;
       var pingInFlight = false;
       var pingDisconnectedTimer = null;
@@ -3747,9 +3751,6 @@
         samplePingOnly();
         setTimeout(() => { if (smoothedPing !== null) applyPingDom(Math.max(1, Math.round(smoothedPing / 5) * 5), true); }, 500);
       }, 400);
-
-      requestAnimationFrame(frame);
-      }
       // --- Persistent Client ID & Rewarded Ad Adapter (5-Min Auto-Revive Pass) ---
       function ensureClientId() {
         try {
