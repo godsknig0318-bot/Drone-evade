@@ -1248,7 +1248,16 @@
         ace_candidate: ['[Ace Candidate]', 'Score 10,000 in Normal mode'],
         overload_survivor: ['[Overload Survivor]', 'Score 10,000 in Hard mode']
       };
-      const isEnLang = () => (typeof currentLang !== 'undefined' && currentLang === 'en');
+      function _initLang() {
+        try {
+          const saved = localStorage.getItem('drone_lang');
+          if (saved === 'ko' || saved === 'en') return saved;
+        } catch {}
+        const nav = (navigator.language || (navigator.languages && navigator.languages[0]) || 'en').toLowerCase();
+        return nav.startsWith('ko') ? 'ko' : 'en';
+      }
+      var currentLang = _initLang();
+      const isEnLang = () => currentLang === 'en';
       const locSkin = (o) => (isEnLang() && o && EN_SKINS[o.id]) ? EN_SKINS[o.id][0] : (o ? o.name : '');
       const locSkinDesc = (o) => (isEnLang() && o && EN_SKINS[o.id]) ? EN_SKINS[o.id][1] : (o ? o.desc : '');
       const locTrail = (o) => (isEnLang() && o && EN_TRAILS[o.id]) ? EN_TRAILS[o.id][0] : (o ? o.name : '');
@@ -3661,7 +3670,7 @@
         }
 
         // Real-time RTT Ping monitor (Socket.IO ack every 2s)
-      let smoothedPing = null;
+      var smoothedPing = null;
       function updatePingUI(ms) {
         const rTag = (activeRegion || 'asia').toUpperCase();
         const isValid = (typeof ms === 'number' && isFinite(ms));
@@ -3986,7 +3995,7 @@
         const nav = (navigator.language || (navigator.languages && navigator.languages[0]) || 'en').toLowerCase();
         return nav.startsWith('ko') ? 'ko' : 'en';
       }
-      let currentLang = detectInitialLang();
+      currentLang = detectInitialLang();
 
       function applyLang(lang) {
         currentLang = lang === 'ko' ? 'ko' : 'en';
