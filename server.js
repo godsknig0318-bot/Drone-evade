@@ -1001,6 +1001,7 @@ app.get('/api/channels', (_req, res) => res.json(getChannelCounts()));
 
 // --- Socket.IO Connection ---
 io.on('connection', (socket) => {
+  socket.on('pingCheck', (ts, cb) => { if (typeof cb === 'function') cb(ts); });
   let currentChId = null;
   let lastChatAt = 0;
 

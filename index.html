@@ -762,7 +762,7 @@
     <div id="rank-widget" style="display:none;">
       <button id="rank-toggle" type="button">🏆 순위</button>
       <div id="rank-panel" class="collapsed">
-        <div class="rank-ch-bar"><strong id="rank-ch-title">채널 1 · 서울</strong><span id="rank-ch-count">0/20</span></div>
+        <div class="rank-ch-bar"><strong id="rank-ch-title">ASIA · NORMAL</strong><span id="rank-ch-count">0/20</span></div>
         <div class="rank-tabs">
           <button type="button" class="rank-tab active" data-tab="live">실시간</button>
           <button type="button" class="rank-tab" data-tab="daily">오늘</button>
@@ -3568,13 +3568,16 @@
 
         // Real-time RTT Ping monitor (Socket.IO ack every 2s)
       function updatePingUI(ms) {
-        const txt = (typeof ms === 'number' && isFinite(ms)) ? `${Math.round(ms)}ms` : '--ms';
-        const color = !(typeof ms === 'number' && isFinite(ms)) ? '#94a3b8'
+        const rTag = (activeRegion || 'asia').toUpperCase();
+        const isValid = (typeof ms === 'number' && isFinite(ms));
+        const txt = isValid ? `${Math.round(ms)}ms` : '--ms';
+        const lobTxt = isValid ? `${rTag} · ${Math.round(ms)}ms` : `${rTag} · ...`;
+        const color = !isValid ? '#94a3b8'
           : (ms < 80 ? '#34d399' : (ms <= 160 ? '#fbbf24' : '#fb7185'));
         const hudPing = document.getElementById('hud-ping');
         if (hudPing) { hudPing.textContent = txt; hudPing.style.color = color; }
         const lobVal = document.getElementById('lobby-ping-val');
-        if (lobVal) lobVal.textContent = txt;
+        if (lobVal) lobVal.textContent = lobTxt;
         const lobChip = document.getElementById('lobby-ping-chip');
         if (lobChip) { lobChip.style.color = color; lobChip.style.borderColor = color; }
         const lobDot = document.getElementById('lobby-ping-dot');
@@ -3810,9 +3813,9 @@
           nickLabel: '닉네임',
           nickPlaceholder: '닉네임 입력',
           chLabel: '접속 채널 선택',
-          ch1: '채널 1 · 서울 (사막기지)',
-          ch2: '채널 2 · 부산 (사막기지)',
-          ch3: '과부하 · x1.3 (야간광장)',
+          ch1: 'ASIA',
+          ch2: 'EUROPE',
+          ch3: 'AMERICAS',
           btnStart: '채널 합류 · 시작',
           btnProfile: '👤 프로필',
           btnLocker: '🎨 장비',
@@ -3845,9 +3848,9 @@
           nickLabel: 'Nickname',
           nickPlaceholder: 'Enter nickname',
           chLabel: 'Select Channel',
-          ch1: 'Channel 1 · Seoul (Desert)',
-          ch2: 'Channel 2 · Busan (Desert)',
-          ch3: 'Overload · x1.3 (Rainy Night)',
+          ch1: 'ASIA',
+          ch2: 'EUROPE',
+          ch3: 'AMERICAS',
           btnStart: 'Join · Play',
           btnProfile: '👤 Profile',
           btnLocker: '🎨 Locker',
