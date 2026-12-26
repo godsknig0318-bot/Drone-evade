@@ -2172,6 +2172,8 @@
         if (!clean) return;
         nickInput.value = clean;
         try { localStorage.setItem('drone_nick', clean); } catch {}
+        const cid = ensureClientId();
+        if (cid && socket && socket.connected) socket.emit('rename', { clientId: cid, name: clean });
         renderProfile();
       });
       document.querySelectorAll('.prof-coll-row[data-gototab]').forEach(row => row.addEventListener('click', () => {

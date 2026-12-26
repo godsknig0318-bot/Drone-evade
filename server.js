@@ -203,7 +203,7 @@ function renameRanksForClient(clientId, newName) {
     const owned = list.filter(e => e.clientId === clientId && e.name !== safeName);
     if (owned.length === 0) continue;
 
-    let bestScore = 0, bestWave = 1;
+    let bestScore = 0, bestWave = 1, bestTime = 0, bestTitle = 'rookie';
     const targetExisting = list.find(e => e.name === safeName);
     if (targetExisting && targetExisting.clientId && targetExisting.clientId !== clientId) {
       // Do not overwrite another player's existing nickname
@@ -212,18 +212,22 @@ function renameRanksForClient(clientId, newName) {
     if (targetExisting) {
       bestScore = targetExisting.score;
       bestWave = targetExisting.wave || 1;
+      bestTime = targetExisting.bestTime || 0;
+      bestTitle = targetExisting.title || 'rookie';
     }
     for (const oldEntry of owned) {
       if (oldEntry.score > bestScore) { bestScore = oldEntry.score; bestWave = oldEntry.wave || 1; }
       else if (oldEntry.score === bestScore) bestWave = Math.max(bestWave, oldEntry.wave || 1);
+      if ((oldEntry.bestTime || 0) > bestTime) bestTime = oldEntry.bestTime || 0;
+      if (oldEntry.title && oldEntry.title !== 'rookie') bestTitle = oldEntry.title;
       deleteRankFromSupabase(bucket, key, oldEntry.name, clientId);
     }
 
     const filtered = list.filter(e => e.name !== safeName && !(e.clientId === clientId && e.name !== safeName));
-    filtered.push({ name: safeName, score: bestScore, wave: bestWave, clientId });
+    filtered.push({ name: safeName, score: bestScore, wave: bestWave, clientId, title: sanitizeTitle(bestTitle), bestTime });
     filtered.sort((a, b) => b.score - a.score);
     rankStore[bucket][key] = filtered.slice(0, 30);
-    upsertRankToSupabase(bucket, key, safeName, bestScore, bestWave, clientId);
+    upsertRankToSupabase(bucket, key, safeName, bestScore, bestWave, clientId, sanitizeTitle(bestTitle), bestTime);
     changed = true;
   }
 
@@ -329,9 +333,32 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
   for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
     if (!rankStore[bucket][key]) rankStore[bucket][key] = [];
     const list = rankStore[bucket][key];
-    const existing = list.find(e => e.name === safeName);
+    // Match by clientId first so renaming never creates duplicate ranking rows
+    const existingByCid = clientId ? list.filter(e => e.clientId === clientId) : [];
+    const existingByName = list.find(e => e.name === safeName);
+    const existing = existingByCid[0] || existingByName;
     if (existing) {
       let rowDirty = false;
+      // Clean up any duplicate/old-name rows owned by this clientId
+      if (clientId && existingByCid.length > 0) {
+        for (const dup of existingByCid) {
+          if (dup !== existing) {
+            if (dup.score > existing.score) { existing.score = dup.score; existing.wave = Math.max(existing.wave || 1, dup.wave || 1); }
+            if ((dup.bestTime || 0) > (existing.bestTime || 0)) existing.bestTime = dup.bestTime || 0;
+            deleteRankFromSupabase(bucket, key, dup.name, clientId);
+            const di = list.indexOf(dup);
+            if (di !== -1) list.splice(di, 1);
+            rowDirty = true;
+            changed = true;
+          }
+        }
+      }
+      if (clientId && existing.clientId === clientId && existing.name !== safeName) {
+        deleteRankFromSupabase(bucket, key, existing.name, clientId);
+        existing.name = safeName;
+        rowDirty = true;
+        changed = true;
+      }
       if (clientId && !existing.clientId) { existing.clientId = clientId; rowDirty = true; }
       if (safeTitle && existing.title !== safeTitle) { existing.title = safeTitle; rowDirty = true; changed = true; }
       if (finalScore > existing.score) {
@@ -346,7 +373,7 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
         rowDirty = true;
       }
       if (rowDirty) {
-        upsertRankToSupabase(bucket, key, safeName, existing.score, existing.wave, existing.clientId || clientId, existing.title || safeTitle, existing.bestTime || 0);
+        upsertRankToSupabase(bucket, key, existing.name, existing.score, existing.wave, existing.clientId || clientId, existing.title || safeTitle, existing.bestTime || 0);
       }
     } else {
       list.push({ name: safeName, score: finalScore, wave, clientId, title: safeTitle, bestTime: finalTime });
@@ -1007,6 +1034,13 @@ io.on('connection', (socket) => {
 
   socket.emit('channels', getChannelCounts());
   socket.emit('rankings', getLeaderboards());
+
+  socket.on('rename', (payload = {}) => {
+    const safeCid = sanitizeClientId(payload.clientId);
+    const safeName = filterBadWords(String(payload.name || 'Pilot').trim().slice(0, 10)) || 'Pilot';
+    if (!safeCid || !safeName) return;
+    renameRanksForClient(safeCid, safeName);
+  });
 
   socket.on('join', (payload = {}) => {
     const ch = getOrCreateChannel(payload.channelId);
