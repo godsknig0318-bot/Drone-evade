@@ -1479,7 +1479,7 @@
 
       // Seamless multi-region Socket.IO proxy (keeps localStorage/account intact across continents)
       let currentServerUrl = REGION_SERVERS[activeRegion] || window.location.origin;
-      let _realSocket = io(currentServerUrl, { transports: ['websocket', 'polling'] });
+      let _realSocket = io(currentServerUrl);
       const _socketHandlers = [];
       const socket = {
         on(ev, fn) { _socketHandlers.push([ev, fn]); _realSocket.on(ev, fn); },
@@ -1495,7 +1495,7 @@
           latestChannelCounts = {};
           if (typeof updatePingUI === 'function') updatePingUI(null);
           if (typeof renderChannelCounts === 'function') renderChannelCounts();
-          _realSocket = io(currentServerUrl, { transports: ['websocket', 'polling'] });
+          _realSocket = io(currentServerUrl);
           for (const [ev, fn] of _socketHandlers) _realSocket.on(ev, fn);
         }
       };
@@ -3672,20 +3672,15 @@
         // Real-time RTT Ping monitor (Socket.IO ack every 2s)
       var smoothedPing = null;
       var pingInFlight = false;
-      var lastPingUpdateAt = 0;
-      function updatePingUI(ms, force) {
-        const now = Date.now();
+      var pingDisconnectedTimer = null;
+      var lastDisplayedPingKey = '';
+
+      function applyPingDom(shown, force) {
         const rTag = (activeRegion || 'asia').toUpperCase();
-        const isValid = (typeof ms === 'number' && isFinite(ms));
-        if (!isValid) {
-          smoothedPing = null;
-          lastPingUpdateAt = 0;
-        } else if (!force && lastPingUpdateAt && now - lastPingUpdateAt < 3200) {
-          return;
-        } else {
-          lastPingUpdateAt = now;
-        }
-        const shown = isValid ? Math.max(1, Math.round(ms / 5) * 5) : null;
+        const isValid = (typeof shown === 'number' && isFinite(shown));
+        const key = `${rTag}|${isValid ? shown : 'none'}`;
+        if (!force && key === lastDisplayedPingKey) return;
+        lastDisplayedPingKey = key;
         const txt = isValid ? `${shown}ms` : '--ms';
         const lobTxt = isValid ? `${rTag} · ${shown}ms` : `${rTag} · ...`;
         const color = !isValid ? '#94a3b8'
@@ -3699,15 +3694,23 @@
         const lobDot = document.getElementById('lobby-ping-dot');
         if (lobDot) { lobDot.style.background = color; lobDot.style.boxShadow = `0 0 6px ${color}`; }
       }
-      function measurePing(force) {
-        if (!socket || !socket.connected) { updatePingUI(null, true); return; }
-        if (pingInFlight) return;
+
+      // Public hook used by socket.switchServer()
+      function updatePingUI(ms) {
+        if (ms === null || !isFinite(ms)) {
+          smoothedPing = null;
+          applyPingDom(null, true);
+        } else {
+          applyPingDom(Math.max(1, Math.round(ms / 5) * 5), true);
+        }
+      }
+
+      function samplePingOnly() {
+        if (!socket || !socket.connected || pingInFlight) return;
         pingInFlight = true;
         const sent = performance.now();
         let done = false;
-        const timer = setTimeout(() => {
-          if (!done) { done = true; pingInFlight = false; updatePingUI(null, true); }
-        }, 4000);
+        const timer = setTimeout(() => { if (!done) { done = true; pingInFlight = false; } }, 4000);
         socket.emit('pingCheck', sent, () => {
           if (done) return;
           done = true;
@@ -3715,13 +3718,35 @@
           clearTimeout(timer);
           const rtt = Math.max(1, performance.now() - sent);
           smoothedPing = (smoothedPing === null) ? rtt : (smoothedPing * 0.75 + rtt * 0.25);
-          updatePingUI(smoothedPing, !!force);
         });
       }
-      socket.on('connect', () => { smoothedPing = null; pingInFlight = false; lastPingUpdateAt = 0; setTimeout(() => measurePing(true), 300); });
-      socket.on('disconnect', () => { pingInFlight = false; updatePingUI(null, true); });
-      setInterval(() => measurePing(false), 3500);
-      setTimeout(() => measurePing(true), 600);
+
+      socket.on('connect', () => {
+        if (pingDisconnectedTimer) { clearTimeout(pingDisconnectedTimer); pingDisconnectedTimer = null; }
+        pingInFlight = false;
+        samplePingOnly();
+      });
+      socket.on('disconnect', () => {
+        pingInFlight = false;
+        if (!pingDisconnectedTimer) {
+          pingDisconnectedTimer = setTimeout(() => {
+            pingDisconnectedTimer = null;
+            if (!socket.connected) updatePingUI(null);
+          }, 1500);
+        }
+      });
+
+      // Single strict 3.5s display clock: UI literally CANNOT update faster than once per 3.5s
+      setInterval(() => {
+        samplePingOnly();
+        if (smoothedPing !== null) {
+          applyPingDom(Math.max(1, Math.round(smoothedPing / 5) * 5), false);
+        }
+      }, 3500);
+      setTimeout(() => {
+        samplePingOnly();
+        setTimeout(() => { if (smoothedPing !== null) applyPingDom(Math.max(1, Math.round(smoothedPing / 5) * 5), true); }, 500);
+      }, 400);
 
       requestAnimationFrame(frame);
       }
