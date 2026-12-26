@@ -15,12 +15,12 @@ const TICK_HZ = 25;
 const DT = 1 / TICK_HZ;
 
 const CHANNEL_PRESETS = {
-  'asia-normal': { id: 'asia-normal', name: 'ASIA · NORMAL', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
-  'asia-hard':   { id: 'asia-hard',   name: 'ASIA · HARD x1.3', cap: 20, speedMult: 1.18, scoreMult: 1.3 },
-  'eu-normal':   { id: 'eu-normal',   name: 'EUROPE · NORMAL', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
-  'eu-hard':     { id: 'eu-hard',     name: 'EUROPE · HARD x1.3', cap: 20, speedMult: 1.18, scoreMult: 1.3 },
-  'na-normal':   { id: 'na-normal',   name: 'AMERICAS · NORMAL', cap: 20, speedMult: 1.0, scoreMult: 1.0 },
-  'na-hard':     { id: 'na-hard',     name: 'AMERICAS · HARD x1.3', cap: 20, speedMult: 1.18, scoreMult: 1.3 }
+  'asia-normal': { id: 'asia-normal', name: 'ASIA · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0 },
+  'asia-hard':   { id: 'asia-hard',   name: 'ASIA · HARD x1.3', cap: 25, speedMult: 1.18, scoreMult: 1.3 },
+  'eu-normal':   { id: 'eu-normal',   name: 'EUROPE · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0 },
+  'eu-hard':     { id: 'eu-hard',     name: 'EUROPE · HARD x1.3', cap: 25, speedMult: 1.18, scoreMult: 1.3 },
+  'na-normal':   { id: 'na-normal',   name: 'AMERICAS · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0 },
+  'na-hard':     { id: 'na-hard',     name: 'AMERICAS · HARD x1.3', cap: 25, speedMult: 1.18, scoreMult: 1.3 }
 };
 
 const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
@@ -89,14 +89,14 @@ async function loadRanksFromSupabase() {
       ? 'bucket,period,name,score,wave,client_id,title,best_time'
       : 'bucket,period,name,score,wave,client_id';
     let res = await fetch(
-      `${SUPABASE_URL}/rest/v1/rankings?select=${cols}&order=score.desc&limit=300`,
+      `${SUPABASE_URL}/rest/v1/rankings?select=${cols}&order=score.desc&limit=1000`,
       { headers: getSupabaseHeaders() }
     );
     if (!res.ok && supabaseHasExtraCols && res.status === 400) {
       supabaseHasExtraCols = false;
       console.warn('Supabase rankings missing title/best_time columns — falling back to base columns');
       res = await fetch(
-        `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave,client_id&order=score.desc&limit=300`,
+        `${SUPABASE_URL}/rest/v1/rankings?select=bucket,period,name,score,wave,client_id&order=score.desc&limit=1000`,
         { headers: getSupabaseHeaders() }
       );
     }
@@ -121,7 +121,7 @@ async function loadRanksFromSupabase() {
     for (const b of ['daily', 'weekly']) {
       for (const k of Object.keys(next[b])) {
         next[b][k].sort((a, z) => z.score - a.score);
-        next[b][k] = next[b][k].slice(0, 30);
+        next[b][k] = next[b][k].slice(0, 500);
       }
     }
     rankStore = next;
@@ -226,7 +226,7 @@ function renameRanksForClient(clientId, newName) {
     const filtered = list.filter(e => e.name !== safeName && !(e.clientId === clientId && e.name !== safeName));
     filtered.push({ name: safeName, score: bestScore, wave: bestWave, clientId, title: sanitizeTitle(bestTitle), bestTime });
     filtered.sort((a, b) => b.score - a.score);
-    rankStore[bucket][key] = filtered.slice(0, 30);
+    rankStore[bucket][key] = filtered.slice(0, 500);
     upsertRankToSupabase(bucket, key, safeName, bestScore, bestWave, clientId, sanitizeTitle(bestTitle), bestTime);
     changed = true;
   }
@@ -261,11 +261,52 @@ function getLeaderboards() {
   });
   const dList = rankStore.daily[dailyKey] || [];
   const wList = rankStore.weekly[weeklyKey] || [];
-  const daily = [...dList].sort((a, b) => b.score - a.score).slice(0, 10).map(shape);
-  const weekly = [...wList].sort((a, b) => b.score - a.score).slice(0, 10).map(shape);
-  const dailyTime = [...dList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 10).map(shape);
-  const weeklyTime = [...wList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 10).map(shape);
-  return { dailyPeriod: dailyKey, weeklyPeriod: weeklyKey, daily, weekly, dailyTime, weeklyTime };
+  const daily = [...dList].sort((a, b) => b.score - a.score).slice(0, 100).map(shape);
+  const weekly = [...wList].sort((a, b) => b.score - a.score).slice(0, 100).map(shape);
+  const dailyTime = [...dList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 100).map(shape);
+  const weeklyTime = [...wList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 100).map(shape);
+  return {
+    dailyPeriod: dailyKey,
+    weeklyPeriod: weeklyKey,
+    dailyTotal: dList.length,
+    weeklyTotal: wList.length,
+    daily,
+    weekly,
+    dailyTime,
+    weeklyTime
+  };
+}
+
+function getMyRankSummary(clientId, name) {
+  const { dailyKey, weeklyKey } = getKstPeriods();
+  const safeCid = sanitizeClientId(clientId);
+  const safeName = String(name || '').trim().slice(0, 10);
+  const findEntry = (arr) => {
+    let idx = -1;
+    if (safeCid) idx = arr.findIndex(e => e.clientId && e.clientId === safeCid);
+    if (idx === -1 && safeName) idx = arr.findIndex(e => !e.clientId && e.name === safeName);
+    if (idx === -1) return { rank: null, total: arr.length, entry: null };
+    const e = arr[idx];
+    return {
+      rank: idx + 1,
+      total: arr.length,
+      entry: {
+        name: e.name,
+        score: e.score,
+        wave: e.wave || 1,
+        title: sanitizeTitle(e.title || 'rookie'),
+        bestTime: Number((e.bestTime || 0).toFixed(1))
+      }
+    };
+  };
+  const dList = rankStore.daily[dailyKey] || [];
+  const wList = rankStore.weekly[weeklyKey] || [];
+  return {
+    daily: findEntry([...dList].sort((a, b) => b.score - a.score)),
+    weekly: findEntry([...wList].sort((a, b) => b.score - a.score)),
+    dailyTime: findEntry([...dList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0))),
+    weeklyTime: findEntry([...wList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0))),
+  };
 }
 
 function updateRankTitleForClient(clientId, newTitle) {
@@ -385,7 +426,7 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
       upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId, safeTitle, finalTime);
     }
     list.sort((a, b) => b.score - a.score);
-    rankStore[bucket][key] = list.slice(0, 30);
+    rankStore[bucket][key] = list.slice(0, 500);
   }
 
   if (changed) {
@@ -410,7 +451,7 @@ function getOrCreateChannel(rawId) {
   const preset = CHANNEL_PRESETS[id] || {
     id,
     name: `#${id}`,
-    cap: 20,
+    cap: 25,
     speedMult: 1.0,
     scoreMult: 1.0
   };
@@ -1038,6 +1079,10 @@ io.on('connection', (socket) => {
 
   socket.emit('channels', getChannelCounts());
   socket.emit('rankings', getLeaderboards());
+
+  socket.on('rank:getMine', (payload = {}) => {
+    socket.emit('myRank', getMyRankSummary(payload.clientId, payload.name));
+  });
 
   socket.on('rename', (payload = {}) => {
     const safeCid = sanitizeClientId(payload.clientId);

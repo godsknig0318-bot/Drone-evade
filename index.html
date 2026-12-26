@@ -280,8 +280,13 @@
     .modal-rank-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
     .modal-rank-tab { padding: 8px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.22); background: rgba(15,23,42,0.72); color: var(--muted); font-size: 12.5px; font-weight: 700; cursor: pointer; }
     .modal-rank-tab.active { border-color: var(--cyan); background: rgba(14,165,233,0.2); color: #f0f9ff; }
-    .modal-rank-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; margin-bottom: 14px; text-align: left; }
-    .modal-rank-row { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,0.68); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .modal-my-rank { margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.52); background: rgba(14,165,233,0.14); font-size: 12px; text-align: left; font-variant-numeric: tabular-nums; }
+    .modal-my-rank-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 800; color: #7dd3fc; margin-bottom: 4px; }
+    .modal-my-rank-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; }
+    .modal-my-rank-pos { font-size: 14px; font-weight: 900; color: #38bdf8; }
+    .modal-rank-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; margin-bottom: 14px; text-align: left; }
+    .modal-rank-row { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,0.68); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .modal-rank-row.is-me { border: 1px solid rgba(56,189,248,0.6); background: rgba(14,165,233,0.16); }
     .modal-rank-wave { font-size: 11px; color: var(--muted); background: rgba(30,41,59,0.8); padding: 2px 6px; border-radius: 6px; }
     .modal-rank-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -6px 0 10px; }
     .modal-rank-mode { padding: 6px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.2); background: rgba(15,23,42,0.58); color: var(--muted); font-size: 11.5px; font-weight: 700; cursor: pointer; }
@@ -762,7 +767,7 @@
     <div id="rank-widget" style="display:none;">
       <button id="rank-toggle" type="button">🏆 순위</button>
       <div id="rank-panel" class="collapsed">
-        <div class="rank-ch-bar"><strong id="rank-ch-title">ASIA · NORMAL</strong><span id="rank-ch-count">0/20</span></div>
+        <div class="rank-ch-bar"><strong id="rank-ch-title">ASIA · NORMAL</strong><span id="rank-ch-count">0/25</span></div>
         <div class="rank-tabs">
           <button type="button" class="rank-tab active" data-tab="live">실시간</button>
           <button type="button" class="rank-tab" data-tab="daily">오늘</button>
@@ -886,9 +891,9 @@
             <div class="lp-field">
               <span class="entry-label">접속 채널 선택</span>
               <div class="channel-list" id="channel-list">
-                <button type="button" class="channel-btn active" data-ch="asia"><span class="ch-name">ASIA</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-asia">0/20</span></span></button>
-                <button type="button" class="channel-btn" data-ch="eu"><span class="ch-name">EUROPE</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-eu">0/20</span></span></button>
-                <button type="button" class="channel-btn" data-ch="na"><span class="ch-name">AMERICAS</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-na">0/20</span></span></button>
+                <button type="button" class="channel-btn active" data-ch="asia"><span class="ch-name">ASIA</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-asia">0/25</span></span></button>
+                <button type="button" class="channel-btn" data-ch="eu"><span class="ch-name">EUROPE</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-eu">0/25</span></span></button>
+                <button type="button" class="channel-btn" data-ch="na"><span class="ch-name">AMERICAS</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-na">0/25</span></span></button>
               </div>
               <div class="mode-toggle-row" id="mode-toggle-row">
                 <button type="button" class="mode-btn active" data-mode="normal"><span class="ch-dot"></span><span>NORMAL · x1.0</span></button>
@@ -1003,6 +1008,7 @@
           <button type="button" class="modal-rank-mode active" data-mmode="score">점수 랭킹</button>
           <button type="button" class="modal-rank-mode" data-mmode="time">생존 시간 랭킹</button>
         </div>
+        <div class="modal-my-rank" id="modal-my-rank"></div>
         <div class="modal-rank-list" id="modal-rank-list"></div>
         <button type="button" class="secondary-btn" id="btn-close-ranking">닫기</button>
       </div>
@@ -1530,17 +1536,51 @@
         document.getElementById('home-weekly-top').textContent = rankings.weekly[0] ? Math.floor(rankings.weekly[0].score).toLocaleString() : '-';
       }
 
+      var myRankData = null;
+      function requestMyRank() {
+        if (!socket || !socket.connected) return;
+        socket.emit('rank:getMine', { clientId: ensureClientId(), name: (nickInput.value || '').trim().slice(0, 10) });
+      }
+      socket.on('myRank', (data) => {
+        myRankData = data || null;
+        if (!document.getElementById('overlay-ranking').classList.contains('hidden')) renderModalRank();
+      });
+
       function renderModalRank() {
         const key = modalRankMode === 'time' ? (modalRankTab === 'daily' ? 'dailyTime' : 'weeklyTime') : modalRankTab;
         const list = rankings[key] || [];
         const modeTxt = isEnLang() ? (modalRankMode === 'time' ? 'Survival Time' : 'Score') : (modalRankMode === 'time' ? '생존 시간' : '점수');
+        const totalCnt = (myRankData && myRankData[key] && typeof myRankData[key].total === 'number')
+          ? myRankData[key].total
+          : list.length;
         document.getElementById('modal-rank-period').textContent = modalRankTab === 'daily'
-          ? (isEnLang() ? `Today (${rankings.dailyPeriod} · KST) · ${modeTxt}` : `오늘(${rankings.dailyPeriod} · KST) · ${modeTxt}`) : (isEnLang() ? `This Week (${rankings.weeklyPeriod} · KST) · ${modeTxt}` : `이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt}`);
+          ? (isEnLang() ? `Today (${rankings.dailyPeriod} · KST) · ${modeTxt} · TOP 100` : `오늘(${rankings.dailyPeriod} · KST) · ${modeTxt} · TOP 100`)
+          : (isEnLang() ? `This Week (${rankings.weeklyPeriod} · KST) · ${modeTxt} · TOP 100` : `이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt} · TOP 100`);
+
+        const myBox = document.getElementById('modal-my-rank');
+        const mine = myRankData ? myRankData[key] : null;
+        if (myBox) {
+          if (mine && mine.rank && mine.entry) {
+            const mEntry = mine.entry;
+            const mTi = TITLE_MAP[mEntry.title] || TITLE_MAP.rookie;
+            const mStyle = `color:${mTi.color};${mTi.glow ? `text-shadow:0 0 6px ${mTi.color};` : ''}`;
+            const mVal = modalRankMode === 'time' ? formatTime(mEntry.bestTime || 0) : Math.floor(mEntry.score).toLocaleString();
+            const headTxt = isEnLang() ? `MY RANK · TOP ${Math.max(1, Math.round((mine.rank / Math.max(1, mine.total)) * 100))}%` : `내 순위 · 상위 ${Math.max(1, Math.round((mine.rank / Math.max(1, mine.total)) * 100))}%`;
+            const rankTxt = isEnLang() ? `#${mine.rank} / ${mine.total}` : `${mine.rank}위 / ${mine.total}명`;
+            myBox.innerHTML = `<div class="modal-my-rank-head"><span>${headTxt}</span><span>${rankTxt}</span></div><div class="modal-my-rank-row"><span class="modal-my-rank-pos">#${mine.rank}</span><span class="modal-rank-name-wrap"><span class="modal-rank-title" style="${mStyle}">${locTitle(mTi)}</span><strong>${String(mEntry.name).replace(/</g, '&lt;')}</strong></span><span class="modal-rank-wave">W${mEntry.wave || 1}</span><strong>${mVal}</strong></div>`;
+          } else {
+            const headTxt = isEnLang() ? `MY RANK · ${totalCnt} Players` : `내 순위 · 총 ${totalCnt}명`;
+            const emptyTxt = isEnLang() ? 'No record yet for this period. Play a match to rank!' : '아직 이 기간 기록이 없습니다. 한 판 플레이해 순위에 도전하세요!';
+            myBox.innerHTML = `<div class="modal-my-rank-head"><span>${headTxt}</span><span>-</span></div><div style="font-size:11.5px;color:#cbd5e1;">${emptyTxt}</div>`;
+          }
+        }
+
+        const myRankNum = (mine && mine.rank) ? mine.rank : -1;
         const el = document.getElementById('modal-rank-list');
         el.innerHTML = list.length === 0 ? `<div style="text-align:center;color:#94a3b8;padding:18px;">${isEnLang() ? 'No records yet.' : '아직 기록이 없습니다.'}</div>` : '';
-        list.slice(0, 10).forEach((e, i) => {
+        list.slice(0, 100).forEach((e, i) => {
           const r = document.createElement('div');
-          r.className = 'modal-rank-row';
+          r.className = 'modal-rank-row' + ((i + 1) === myRankNum ? ' is-me' : '');
           const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1;
           const ti = TITLE_MAP[e.title] || TITLE_MAP.rookie;
           const tStyle = `color:${ti.color};${ti.glow ? `text-shadow:0 0 6px ${ti.color};` : ''}`;
@@ -1584,7 +1624,7 @@
         for (const r of ['asia', 'eu', 'na']) {
           const span = document.getElementById(`ch-cnt-${r}`);
           const info = latestChannelCounts[`${r}-${activeMode}`];
-          if (span) span.textContent = info ? `${info.online}/${info.cap}` : '0/20';
+          if (span) span.textContent = info ? `${info.online}/${info.cap}` : '0/25';
         }
       }
       socket.on('channels', (counts) => {
@@ -1595,7 +1635,7 @@
       socket.on('rankings', (data) => {
         rankings = data;
         updateHomeBars();
-        if (!document.getElementById('overlay-ranking').classList.contains('hidden')) renderModalRank();
+        if (!document.getElementById('overlay-ranking').classList.contains('hidden')) { renderModalRank(); requestMyRank(); }
         renderSideRank(true);
       });
 
@@ -2184,7 +2224,7 @@
         renderLocker();
         document.getElementById('overlay-locker').classList.remove('hidden');
       }));
-      document.getElementById('btn-home-rank').addEventListener('click', () => { renderModalRank(); document.getElementById('overlay-ranking').classList.remove('hidden'); });
+      document.getElementById('btn-home-rank').addEventListener('click', () => { renderModalRank(); requestMyRank(); document.getElementById('overlay-ranking').classList.remove('hidden'); });
       document.getElementById('btn-home-locker').addEventListener('click', () => {
         previewSkinId = profile.skin || 'default';
         previewTrailId = profile.trail || 'standard';
