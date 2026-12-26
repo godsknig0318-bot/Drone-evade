@@ -1162,6 +1162,100 @@
       ];
       const TITLE_MAP = Object.fromEntries(TITLES.map(t => [t.id, t]));
 
+      const EN_SKINS = {
+        default: ['Standard Agent', 'Tactical slate + cyan visor'],
+        arctic: ['Arctic White', 'Snow white armor + ice blue'],
+        forest: ['Forest Ranger', 'Deep olive suit + lime visor'],
+        desert: ['Desert Tan', 'Desert tactical + amber visor'],
+        navy: ['Navy Ghost', 'Dark navy suit + silver visor'],
+        hazard: ['Hazard Engineer', 'Yellow/black hazmat + orange'],
+        cyber: ['Neon Cyber', 'Black armor + hot pink glow'],
+        toxic: ['Toxic Bio', 'Charcoal hazmat + neon green glow'],
+        cobalt: ['Cobalt Valkyrie', 'Metallic blue + white cyan'],
+        crimson: ['Crimson BlackOps', 'Matte dark + red NVG visor'],
+        inferno: ['Inferno Breacher', 'Black/crimson armor + molten core'],
+        phantom: ['Phantom Ops', 'Deep purple stealth + magenta neon'],
+        plasma: ['Plasma Ace', 'White slate + electric purple'],
+        gold: ['Gold Ace', 'Black & gold metallic helmet'],
+        obsidian: ['Obsidian Royal', 'Pitch black armor + rose-gold glow']
+      };
+      const EN_TRAILS = {
+        standard: ['Standard', 'Common · Smooth wind lines'],
+        cyan: ['Electric Cyan', 'Common · Zigzag lightning bolts'],
+        frost: ['Snow Frost', 'Common · Cold snowflakes & frost'],
+        sand: ['Sandstorm', 'Common · Desert dust trail'],
+        emerald: ['Emerald EMP', 'Rare · Double hex pulse'],
+        pulse: ['Pulse Heart', 'Rare · Pink ECG waveform'],
+        blade: ['Blade Cut', 'Rare · Sharp crescent slash'],
+        amber: ['Amber Flame', 'Rare · Pointed flame tail'],
+        toxic_smoke: ['Toxic Smoke', 'Epic · Neon green toxic bubbles'],
+        violet: ['Ghost Violet', 'Epic · Pilot afterimage silhouettes'],
+        sakura: ['Cherry Blossom', 'Epic · Spinning sakura petals'],
+        matrix: ['Matrix Code', 'Epic · Flowing digital bars'],
+        starlight: ['Starlight Cosmo', 'Legendary · Galaxy & shooting stars'],
+        glitch: ['Glitch Rainbow', 'Legendary · RGB pixel scanlines'],
+        gold_dragon: ['Gold Dragon', 'Legendary · Golden ribbon & dust']
+      };
+      const EN_TITLES = {
+        rookie: ['[Rookie]', 'Default title'],
+        first_surv: ['[First Survivor]', 'Play 10 matches'],
+        dodge_instinct: ['[Dodge Instinct]', '50 total near misses'],
+        drone_hunter: ['[Drone Hunter]', '150 drone chain kills'],
+        blast_architect: ['[Blast Architect]', '500 drone chain kills'],
+        chain_master: ['[Chain Master]', '1,500 drone chain kills'],
+        boom_mania: ['[Boom Mania]', '10 total 3x chain blasts'],
+        chain_god: ['[Chain God]', '50 total 3x chain blasts'],
+        hexa_killer: ['[Hexa Killer]', '100 Heavy Hexa kills'],
+        steel_nerve: ['[Steel Nerve]', 'Survive 90s in one match'],
+        veteran: ['[Veteran]', 'Play 100 matches'],
+        immortal: ['[Immortal]', 'Survive 180s in one match'],
+        wave_breaker: ['[Wave Breaker]', 'Reach Wave 10 in one match'],
+        score_maker: ['[Score Maker]', 'Score 20,000 in Normal mode'],
+        overkill_ace: ['[Overkill Ace]', 'Score 40,000 in Normal mode'],
+        emp_master: ['[EMP Master]', 'Pick up 100 items'],
+        time_stopper: ['[Time Stopper]', 'Pick up 60 EMP items'],
+        iron_wall: ['[Iron Wall]', 'Block 40 hits with shield'],
+        invincible_shield: ['[Invincible Shield]', 'Block 120 hits with shield'],
+        speed_freak: ['[Speed Freak]', 'Pick up 60 Speed Boosts'],
+        nearmiss_pro: ['[Near-Miss Pro]', '200 total near misses'],
+        brave_heart: ['[Brave Heart]', 'Score 25,000 in Hard mode'],
+        overload_lord: ['[Overload Lord]', 'Score 50,000 in Hard mode'],
+        shadow_agent: ['[Shadow Agent]', 'Play 30 matches'],
+        neon_collector: ['[Neon Collector]', 'Collect 8 skins & trails'],
+        gold_guardian: ['[Gold Guardian]', 'Block 80 hits with shield'],
+        top_ten: ['[Top Ten]', 'Finish Top 10 Daily (1x)'],
+        podium_hunter: ['[Podium Hunter]', 'Finish Top 3 Daily (1x)'],
+        weekly_champ: ['[Weekly Champ]', 'Finish Top 3 Weekly (1x)'],
+        legend_pilot: ['[Legend Pilot]', '3x Daily #1 or 1x Weekly #1'],
+        warmup: ['[Warmup]', 'Play 3 matches'],
+        regular_agent: ['[Regular Agent]', 'Play 50 matches'],
+        channel_keeper: ['[Channel Keeper]', 'Play 200 matches'],
+        surv_30: ['[Hold On]', 'Survive 30s in one match'],
+        surv_60: ['[One Minute War]', 'Survive 60s in one match'],
+        passion_pilot: ['[Passionate Pilot]', 'Play 15 matches'],
+        novice_hunter: ['[Novice Hunter]', '30 drone chain kills'],
+        drone_slayer: ['[Drone Slayer]', '3,000 drone chain kills'],
+        chain_rookie: ['[Chain Rookie]', '3 total 3x chain blasts'],
+        armor_breaker: ['[Armor Breaker]', '25 Heavy Hexa kills'],
+        hexa_predator: ['[Hexa Predator]', '300 Heavy Hexa kills'],
+        brush_master: ['[Brush Master]', '150 total near misses'],
+        paper_thin: ['[Paper Thin]', '500 total near misses'],
+        supply_troop: ['[Supply Troop]', 'Pick up 30 items'],
+        jammer_agent: ['[Jammer Agent]', 'Pick up 20 EMP items'],
+        cheetah: ['[Cheetah]', 'Pick up 20 Speed Boosts'],
+        deco_rookie: ['[Style Rookie]', 'Collect 4 skins & trails'],
+        fashion_leader: ['[Fashion Leader]', 'Collect 15 skins & trails'],
+        ace_candidate: ['[Ace Candidate]', 'Score 10,000 in Normal mode'],
+        overload_survivor: ['[Overload Survivor]', 'Score 10,000 in Hard mode']
+      };
+      const isEnLang = () => (typeof currentLang !== 'undefined' && currentLang === 'en');
+      const locSkin = (o) => (isEnLang() && o && EN_SKINS[o.id]) ? EN_SKINS[o.id][0] : (o ? o.name : '');
+      const locSkinDesc = (o) => (isEnLang() && o && EN_SKINS[o.id]) ? EN_SKINS[o.id][1] : (o ? o.desc : '');
+      const locTrail = (o) => (isEnLang() && o && EN_TRAILS[o.id]) ? EN_TRAILS[o.id][0] : (o ? o.name : '');
+      const locTrailDesc = (o) => (isEnLang() && o && EN_TRAILS[o.id]) ? EN_TRAILS[o.id][1] : (o ? o.desc : '');
+      const locTitle = (o) => (isEnLang() && o && EN_TITLES[o.id]) ? EN_TITLES[o.id][0] : (o ? o.name : '');
+      const locTitleDesc = (o) => (isEnLang() && o && EN_TITLES[o.id]) ? EN_TITLES[o.id][1] : (o ? o.desc : '');
+
       const PROFILE_KEY = 'drone_evade_profile_v1';
       function defaultProfile() {
         return {
@@ -1208,7 +1302,7 @@
         if (ls) ls.textContent = profile.scrap.toLocaleString();
         if (tp) {
           const t = TITLE_MAP[profile.title] || TITLES[0];
-          tp.textContent = t.name;
+          tp.textContent = locTitle(t);
           tp.style.color = t.color;
           tp.style.textShadow = t.glow ? `0 0 8px ${t.color}` : 'none';
         }
@@ -1237,7 +1331,7 @@
         if (!lbl) return;
         const sk = SKIN_MAP[previewSkinId] || SKIN_MAP.default;
         const tr = TRAIL_MAP[previewTrailId] || TRAIL_MAP.standard;
-        lbl.textContent = `${sk.name} · ${tr.name}`;
+        lbl.textContent = `${locSkin(sk)} · ${locTrail(tr)}`;
       }
       function renderLocker() {
         updatePreviewLabel();
@@ -1256,7 +1350,7 @@
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-skin" data-id="${s.id}">장착</button>`
                 : `<button type="button" class="cos-btn buy" data-act="buy-skin" data-id="${s.id}" ${profile.scrap < s.cost ? 'disabled' : ''}>⚙ ${s.cost.toLocaleString()}</button>`;
-            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewSkinId === s.id ? 'previewing' : ''}" data-preview="skin" data-id="${s.id}"><div class="cos-head"><span class="cos-name">${s.name}</span><span class="cos-swatch" style="background:${s.body};box-shadow:0 0 0 2px ${sw} inset;"></span></div><div class="cos-desc">${s.desc}</div>${btn}</div>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewSkinId === s.id ? 'previewing' : ''}" data-preview="skin" data-id="${s.id}"><div class="cos-head"><span class="cos-name">${locSkin(s)}</span><span class="cos-swatch" style="background:${s.body};box-shadow:0 0 0 2px ${sw} inset;"></span></div><div class="cos-desc">${locSkinDesc(s)}</div>${btn}</div>`;
           }).join('');
         } else if (activeLockerTab === 'trails') {
           html = TRAILS.map(tr => {
@@ -1309,7 +1403,7 @@
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-title" data-id="${t.id}">장착</button>`
                 : `<button type="button" class="cos-btn" disabled>미션 달성 시 해금</button>`;
-            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${t.name}</span><span class="cos-desc" style="text-align:right;">${t.desc}</span></div>${progHtml}${btn}</div>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${locTrail(t)}</span><span class="cos-desc" style="text-align:right;">${locTrailDesc(t)}</span></div>${progHtml}${btn}</div>`;
           };
           html = `<div style="font-size:11px;font-weight:800;color:#6ee7b7;text-align:left;padding:2px 2px 0;">획득한 칭호 (${ownedList.length})</div>`
             + ownedList.map(t => renderCard(t, true)).join('')
@@ -1443,7 +1537,7 @@
           const ti = TITLE_MAP[e.title] || TITLE_MAP.rookie;
           const tStyle = `color:${ti.color};${ti.glow ? `text-shadow:0 0 6px ${ti.color};` : ''}`;
           const valHtml = modalRankMode === 'time' ? formatTime(e.bestTime || 0) : Math.floor(e.score).toLocaleString();
-          r.innerHTML = `<span>${medal}</span><span class="modal-rank-name-wrap"><span class="modal-rank-title" style="${tStyle}">${ti.name}</span><span>${String(e.name).replace(/</g, '&lt;')}</span></span><span class="modal-rank-wave">W${e.wave || 1}</span><strong>${valHtml}</strong>`;
+          r.innerHTML = `<span>${medal}</span><span class="modal-rank-name-wrap"><span class="modal-rank-title" style="${tStyle}">${locTitle(ti)}</span><span>${String(e.name).replace(/</g, '&lt;')}</span></span><span class="modal-rank-wave">W${e.wave || 1}</span><strong>${valHtml}</strong>`;
           el.appendChild(r);
         });
       }
@@ -2026,7 +2120,7 @@
         tb.textContent = ti.name;
         tb.style.color = ti.color;
         tb.style.textShadow = ti.glow ? `0 0 8px ${ti.color}` : 'none';
-        document.getElementById('prof-equipped-text').textContent = `${sk.name} · ${tr.name}`;
+        document.getElementById('prof-equipped-text').textContent = `${locSkin(sk)} · ${locTrail(tr)}`;
 
         document.getElementById('prof-best-normal').textContent = Math.floor(s.bestNormalScore || 0).toLocaleString();
         document.getElementById('prof-best-hard').textContent = Math.floor(s.bestHardScore || 0).toLocaleString();
@@ -3898,8 +3992,12 @@
         currentLang = lang === 'ko' ? 'ko' : 'en';
         try { localStorage.setItem('drone_lang', currentLang); } catch {}
         document.documentElement.lang = currentLang;
+        const isKo = currentLang === 'ko';
         const t = I18N[currentLang];
         const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
+        const setAttr = (sel, attr, val) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
+
+        // Lobby
         setTxt('#overlay-title h1', t.title);
         setTxt('#overlay-title .subtitle', t.subtitle);
         setTxt('label[for="nick-input"]', t.nickLabel);
@@ -3909,27 +4007,107 @@
         setTxt('.channel-btn[data-ch="asia"] .ch-name', t.ch1);
         setTxt('.channel-btn[data-ch="eu"] .ch-name', t.ch2);
         setTxt('.channel-btn[data-ch="na"] .ch-name', t.ch3);
+        setTxt('#lbl-today-top', isKo ? '오늘 1위' : 'TODAY #1');
+        setTxt('#lbl-week-top', isKo ? '주간 1위' : 'WEEK #1');
+        const logoTag = document.querySelector('.lobby-logo-svg text:last-of-type');
+        if (logoTag) logoTag.textContent = isKo ? '자폭드론 피하기' : 'ARCADE SURVIVAL';
         setTxt('#play-sub-txt', t.btnStart);
         setTxt('#btn-home-profile', t.btnProfile);
         setTxt('#btn-home-locker', t.btnLocker);
         setTxt('#btn-home-rank', t.btnRank);
+        setTxt('#revive-title', isKo ? t.reviveTitle : t.reviveTitle);
+        setTxt('#revive-desc', isKo ? '매 판 1회 자동 리스폰' : '1 auto-respawn per match');
+        const rBtnSpan = document.querySelector('#btn-watch-revive span:last-child');
+        if (rBtnSpan) rBtnSpan.textContent = isKo ? t.reviveBtn : t.reviveBtn;
+        if (typeof renderReviveUI === 'function') renderReviveUI();
+
+        // In-game HUD & Widgets
+        setAttr('#btn-fs', 'aria-label', isKo ? '전체화면' : 'Fullscreen');
+        setAttr('#btn-fs', 'title', isKo ? '전체화면' : 'Fullscreen');
+        setAttr('#btn-mute', 'aria-label', isKo ? '음소거' : 'Mute');
+        setTxt('#chip-revive span', isKo ? '♻ 리스폰 대기' : '♻ Respawn Ready');
+        setTxt('#rank-toggle', isKo ? '🏆 순위' : '🏆 Rank');
+        setTxt('.rank-tab[data-tab="live"]', isKo ? '실시간' : 'Live');
+        setTxt('.rank-tab[data-tab="daily"]', isKo ? '오늘' : 'Today');
+        setTxt('.rank-tab[data-tab="weekly"]', isKo ? '이번 주' : 'Week');
+        setTxt('#rank-sub', isKo ? '실시간 서버 연동 중' : 'Live server synced');
+        setTxt('#control-hint', t.controlHint);
+        setAttr('#dash-btn', 'aria-label', isKo ? '대시' : 'Dash');
+
+        // Chat (preserve #chat-unread badge!)
+        const chatToggle = document.getElementById('chat-toggle');
+        if (chatToggle) {
+          const unread = document.getElementById('chat-unread');
+          chatToggle.textContent = t.chatToggle;
+          if (unread) chatToggle.appendChild(unread);
+        }
+        const ci = document.getElementById('chat-input'); if (ci) ci.placeholder = t.chatPlaceholder;
+        setTxt('#chat-send', t.chatSend);
+
+        // Profile modal
+        setTxt('#overlay-profile h1', t.profTitle);
+        setTxt('#btn-prof-edit-nick', isKo ? '수정' : 'Edit');
+        const profSecs = document.querySelectorAll('#overlay-profile .prof-sec-title');
+        if (profSecs[0]) profSecs[0].textContent = isKo ? '최고 기록' : 'Best Records';
+        if (profSecs[1]) profSecs[1].textContent = isKo ? '누적 전적' : 'Total Stats';
+        if (profSecs[2]) profSecs[2].textContent = isKo ? '수집 현황 (누르면 장비로 이동)' : 'Collections (tap to open Locker)';
+        const profBestLbls = document.querySelectorAll('#overlay-profile .prof-stat-card .lbl');
+        if (profBestLbls[0]) profBestLbls[0].textContent = isKo ? '최고 점수 (일반)' : 'Best Score (Normal)';
+        if (profBestLbls[1]) profBestLbls[1].textContent = isKo ? '최장 생존 시간' : 'Best Survival Time';
+        if (profBestLbls[2]) profBestLbls[2].textContent = isKo ? '일간 최종 확정 (00시 마감)' : 'Daily Settled Ranks (KST)';
+        if (profBestLbls[3]) profBestLbls[3].textContent = isKo ? '주간 최종 확정 (1주 마감)' : 'Weekly Settled Ranks (KST)';
+        const profMiniLbls = document.querySelectorAll('#overlay-profile .prof-mini .lbl');
+        const miniKo = ['플레이', '드론 유폭', '3연쇄 폭발', '중형 헥사', '니어미스', '보호막 방어'];
+        const miniEn = ['Matches', 'Drone Kills', '3x Chains', 'Heavy Hexa', 'Near Miss', 'Shield Block'];
+        profMiniLbls.forEach((el, idx) => { el.textContent = (isKo ? miniKo : miniEn)[idx] || el.textContent; });
+        const collSpans = document.querySelectorAll('#overlay-profile .prof-coll-head span:first-child');
+        if (collSpans[0]) collSpans[0].textContent = isKo ? '조종사 스킨' : 'Pilot Skins';
+        if (collSpans[1]) collSpans[1].textContent = isKo ? '대시 잔상' : 'Dash Trails';
+        if (collSpans[2]) collSpans[2].textContent = isKo ? '미션 칭호' : 'Mission Titles';
+        setTxt('#btn-close-profile', t.close);
+
+        // Ranking modal
         setTxt('#overlay-ranking h1', t.rankTitle);
+        setTxt('#modal-rank-period', isKo ? 'KST 기준 실시간 기록' : 'Live records (KST)');
         setTxt('.modal-rank-tab[data-mtab="daily"]', t.tabDaily);
         setTxt('.modal-rank-tab[data-mtab="weekly"]', t.tabWeekly);
         setTxt('.modal-rank-mode[data-mmode="score"]', t.modeScore);
         setTxt('.modal-rank-mode[data-mmode="time"]', t.modeTime);
-        setTxt('#overlay-profile h1', t.profTitle);
-        setTxt('#overlay-locker h1', t.lockerTitle);
         setTxt('#btn-close-ranking', t.close);
-        setTxt('#btn-close-profile', t.close);
+
+        // Locker modal
+        setTxt('#overlay-locker h1', t.lockerTitle);
+        setTxt('#overlay-locker .subtitle', isKo ? '카드를 눌러 구매 전에 실시간으로 미리보기' : 'Tap any card to preview live before buying');
+        setTxt('.locker-preview-hint', isKo ? '실시간 미리보기' : 'Live Preview');
+        setTxt('.locker-tab[data-ltab="skins"]', isKo ? '스킨 (15)' : 'Skins (15)');
+        setTxt('.locker-tab[data-ltab="trails"]', isKo ? '잔상 (15)' : 'Trails (15)');
+        setTxt('.locker-tab[data-ltab="titles"]', isKo ? '칭호 (50)' : 'Titles (50)');
         setTxt('#btn-close-locker', t.close);
+
+        // Game Over modal
         setTxt('#overlay-gameover h1', t.overTitle);
-        setTxt('#chat-toggle', t.chatToggle);
-        const ci = document.getElementById('chat-input'); if (ci) ci.placeholder = t.chatPlaceholder;
-        setTxt('#chat-send', t.chatSend);
-        setTxt('#control-hint', t.controlHint);
+        const goLbls = document.querySelectorAll('#overlay-gameover .stat-box .label');
+        const goKo = ['생존 시간', '최종 점수', '드론 파괴', '도달 웨이브'];
+        const goEn = ['Survival Time', 'Final Score', 'Drone Kills', 'Wave Reached'];
+        goLbls.forEach((el, idx) => { el.textContent = (isKo ? goKo : goEn)[idx] || el.textContent; });
+        setTxt('#btn-restart', isKo ? '같은 채널 재합류' : 'Play Again');
+        setTxt('#btn-change-channel', isKo ? '채널 변경하기' : 'Change Channel');
+
+        // Respawn Banner & Mock Ad overlay
+        setTxt('.respawn-kicker', isKo ? '격추됨 · 부활권 발동' : 'HIT · RESPAWN PASS ACTIVE');
+        setTxt('.respawn-sub', isKo ? '안전 위치로 이동 · 3초 무적' : 'Moving to safe spot · 3s shield');
+        setTxt('.mock-ad-card h2', isKo ? '보상형 광고 테스트' : 'Rewarded Ad Test');
+        setTxt('.mock-ad-card p', isKo ? '실제 SDK 연결 전 테스트용 모의 재생 화면입니다.' : 'Mock ad preview before connecting live SDK.');
+        setTxt('#btn-mock-cancel', isKo ? '중도 종료' : 'Cancel');
+        setTxt('#btn-mock-finish', isKo ? '완료 지급' : 'Claim Reward');
+
         const lb = document.getElementById('btn-lang-toggle'); if (lb) lb.textContent = t.langBtn;
-        document.title = currentLang === 'ko' ? '자폭드론 피하기 — 실시간 멀티플레이' : 'Drone Evade — Live Multiplayer';
+        document.title = isKo ? '자폭드론 피하기 — 실시간 멀티플레이' : 'Drone Evade — Live Multiplayer';
+        if (typeof updateHomeBars === 'function') updateHomeBars();
+        if (typeof renderLocker === 'function') renderLocker();
+        if (typeof renderModalRank === 'function') renderModalRank();
+        if (typeof renderSideRank === 'function') renderSideRank(true);
+        if (typeof updateProfileUI === 'function' && !document.getElementById('overlay-profile').classList.contains('hidden')) updateProfileUI();
       }
 
       const btnLang = document.getElementById('btn-lang-toggle');
