@@ -336,7 +336,8 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
     // Match by clientId first so renaming never creates duplicate ranking rows
     const existingByCid = clientId ? list.filter(e => e.clientId === clientId) : [];
     const existingByName = list.find(e => e.name === safeName);
-    const existing = existingByCid[0] || existingByName;
+    const safeExistingByName = (existingByName && (!clientId || !existingByName.clientId || existingByName.clientId === clientId)) ? existingByName : null;
+    const existing = existingByCid[0] || safeExistingByName;
     if (existing) {
       let rowDirty = false;
       // Clean up any duplicate/old-name rows owned by this clientId
@@ -354,10 +355,13 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
         }
       }
       if (clientId && existing.clientId === clientId && existing.name !== safeName) {
-        deleteRankFromSupabase(bucket, key, existing.name, clientId);
-        existing.name = safeName;
-        rowDirty = true;
-        changed = true;
+        const nameTakenByOther = existingByName && existingByName !== existing && existingByName.clientId && existingByName.clientId !== clientId;
+        if (!nameTakenByOther) {
+          deleteRankFromSupabase(bucket, key, existing.name, clientId);
+          existing.name = safeName;
+          rowDirty = true;
+          changed = true;
+        }
       }
       if (clientId && !existing.clientId) { existing.clientId = clientId; rowDirty = true; }
       if (safeTitle && existing.title !== safeTitle) { existing.title = safeTitle; rowDirty = true; changed = true; }
@@ -375,7 +379,7 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
       if (rowDirty) {
         upsertRankToSupabase(bucket, key, existing.name, existing.score, existing.wave, existing.clientId || clientId, existing.title || safeTitle, existing.bestTime || 0);
       }
-    } else {
+    } else if (!existingByName || !existingByName.clientId || !clientId || existingByName.clientId === clientId) {
       list.push({ name: safeName, score: finalScore, wave, clientId, title: safeTitle, bestTime: finalTime });
       changed = true;
       upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId, safeTitle, finalTime);
