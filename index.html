@@ -1371,7 +1371,7 @@
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-trail" data-id="${tr.id}">${isEnLang() ? 'Equip' : '장착'}</button>`
                 : `<button type="button" class="cos-btn buy" data-act="buy-trail" data-id="${tr.id}" ${profile.scrap < tr.cost ? 'disabled' : ''}>⚙ ${tr.cost.toLocaleString()}</button>`;
-            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewTrailId === tr.id ? 'previewing' : ''}" data-preview="trail" data-id="${tr.id}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewTrailId === tr.id ? 'previewing' : ''}" data-preview="trail" data-id="${tr.id}"><div class="cos-head"><span class="cos-name">${locTrail(tr)}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${locTrailDesc(tr)}</div>${btn}</div>`;
           }).join('');
         } else {
           // Auto-unlock collection milestones
@@ -1412,7 +1412,7 @@
               : owned
                 ? `<button type="button" class="cos-btn eq" data-act="eq-title" data-id="${t.id}">${isEnLang() ? 'Equip' : '장착'}</button>`
                 : `<button type="button" class="cos-btn" disabled>${isEnLang() ? 'Unlock via Mission' : '미션 달성 시 해금'}</button>`;
-            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${locTrail(t)}</span><span class="cos-desc" style="text-align:right;">${locTrailDesc(t)}</span></div>${progHtml}${btn}</div>`;
+            return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${locTitle(t)}</span><span class="cos-desc" style="text-align:right;">${locTitleDesc(t)}</span></div>${progHtml}${btn}</div>`;
           };
           html = `<div style="font-size:11px;font-weight:800;color:#6ee7b7;text-align:left;padding:2px 2px 0;">${isEnLang() ? `Unlocked Titles (${ownedList.length})` : `획득한 칭호 (${ownedList.length})`}</div>`
             + ownedList.map(t => renderCard(t, true)).join('')
@@ -1576,7 +1576,7 @@
         rows.forEach((r, idx) => {
           const div = document.createElement('div');
           div.className = 'rank-row' + (r.isMe ? ' me' : '') + (!r.alive ? ' dead' : '');
-          div.innerHTML = `<span class="rank-pos ${idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : ''}">${idx + 1}</span><span class="rank-name">${r.isMe ? '나 · ' : ''}${String(r.name).replace(/</g, '&lt;')}</span><span class="rank-score">${Math.floor(r.score).toLocaleString()}</span>`;
+          div.innerHTML = `<span class="rank-pos ${idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : ''}">${idx + 1}</span><span class="rank-name">${r.isMe ? (isEnLang() ? 'ME · ' : '나 · ') : ''}${String(r.name).replace(/</g, '&lt;')}</span><span class="rank-score">${Math.floor(r.score).toLocaleString()}</span>`;
           el.appendChild(div);
         });
       }
@@ -1625,7 +1625,7 @@
         tSpan.style.fontWeight = '800';
         tSpan.style.fontSize = '10px';
         tSpan.style.marginRight = '3px';
-        tSpan.textContent = tObj.name;
+        tSpan.textContent = locTitle(tObj);
         const nSpan = document.createElement('strong');
         nSpan.style.color = msg.color || '#38bdf8';
         nSpan.style.marginRight = '4px';
@@ -2126,7 +2126,7 @@
         document.getElementById('prof-nick').textContent = nick;
         document.getElementById('prof-code').textContent = cid ? `#${cid.slice(-4).toUpperCase()}` : '#0000';
         const tb = document.getElementById('prof-title-badge');
-        tb.textContent = ti.name;
+        tb.textContent = locTitle(ti);
         tb.style.color = ti.color;
         tb.style.textShadow = ti.glow ? `0 0 8px ${ti.color}` : 'none';
         document.getElementById('prof-equipped-text').textContent = `${locSkin(sk)} · ${locTrail(tr)}`;
@@ -3216,7 +3216,7 @@
             ctx.save(); ctx.textAlign = 'center';
             ctx.font = '800 8.5px sans-serif'; ctx.fillStyle = titleObj.color;
             if (titleObj.glow) { ctx.shadowColor = titleObj.color; ctx.shadowBlur = 7; }
-            ctx.fillText(titleObj.name, px, py - 33);
+            ctx.fillText(locTitle(titleObj), px, py - 33);
             ctx.shadowBlur = 0;
             ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)';
             ctx.fillText(p.name, px, py - 22);
@@ -3669,7 +3669,11 @@
           }
         }
 
-        // Real-time RTT Ping monitor (Socket.IO ack every 2s)
+
+      requestAnimationFrame(frame);
+      }
+
+      // Real-time RTT Ping monitor (single top-level 3.5s clock, OUTSIDE frame())
       var smoothedPing = null;
       var pingInFlight = false;
       var pingDisconnectedTimer = null;
@@ -3747,9 +3751,6 @@
         samplePingOnly();
         setTimeout(() => { if (smoothedPing !== null) applyPingDom(Math.max(1, Math.round(smoothedPing / 5) * 5), true); }, 500);
       }, 400);
-
-      requestAnimationFrame(frame);
-      }
       // --- Persistent Client ID & Rewarded Ad Adapter (5-Min Auto-Revive Pass) ---
       function ensureClientId() {
         try {
@@ -4157,7 +4158,7 @@
         if (typeof renderLocker === 'function') renderLocker();
         if (typeof renderModalRank === 'function') renderModalRank();
         if (typeof renderSideRank === 'function') renderSideRank(true);
-        if (typeof updateProfileUI === 'function' && !document.getElementById('overlay-profile').classList.contains('hidden')) updateProfileUI();
+        if (typeof renderProfile === 'function') renderProfile();
       }
 
       const btnLang = document.getElementById('btn-lang-toggle');
