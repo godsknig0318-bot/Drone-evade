@@ -1355,9 +1355,9 @@
             const eq = profile.skin === s.id;
             const sw = s.visor || '#38bdf8';
             const btn = eq
-              ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
+              ? `<button type="button" class="cos-btn on" disabled>${isEnLang() ? 'Equipped' : '장착 중'}</button>`
               : owned
-                ? `<button type="button" class="cos-btn eq" data-act="eq-skin" data-id="${s.id}">장착</button>`
+                ? `<button type="button" class="cos-btn eq" data-act="eq-skin" data-id="${s.id}">${isEnLang() ? 'Equip' : '장착'}</button>`
                 : `<button type="button" class="cos-btn buy" data-act="buy-skin" data-id="${s.id}" ${profile.scrap < s.cost ? 'disabled' : ''}>⚙ ${s.cost.toLocaleString()}</button>`;
             return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewSkinId === s.id ? 'previewing' : ''}" data-preview="skin" data-id="${s.id}"><div class="cos-head"><span class="cos-name">${locSkin(s)}</span><span class="cos-swatch" style="background:${s.body};box-shadow:0 0 0 2px ${sw} inset;"></span></div><div class="cos-desc">${locSkinDesc(s)}</div>${btn}</div>`;
           }).join('');
@@ -1367,9 +1367,9 @@
             const eq = profile.trail === tr.id;
             const bg = `linear-gradient(135deg, ${tr.colors.join(',')})`;
             const btn = eq
-              ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
+              ? `<button type="button" class="cos-btn on" disabled>${isEnLang() ? 'Equipped' : '장착 중'}</button>`
               : owned
-                ? `<button type="button" class="cos-btn eq" data-act="eq-trail" data-id="${tr.id}">장착</button>`
+                ? `<button type="button" class="cos-btn eq" data-act="eq-trail" data-id="${tr.id}">${isEnLang() ? 'Equip' : '장착'}</button>`
                 : `<button type="button" class="cos-btn buy" data-act="buy-trail" data-id="${tr.id}" ${profile.scrap < tr.cost ? 'disabled' : ''}>⚙ ${tr.cost.toLocaleString()}</button>`;
             return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')} ${previewTrailId === tr.id ? 'previewing' : ''}" data-preview="trail" data-id="${tr.id}"><div class="cos-head"><span class="cos-name">${tr.name}</span><span class="cos-swatch" style="background:${bg};"></span></div><div class="cos-desc">${tr.desc}</div>${btn}</div>`;
           }).join('');
@@ -1405,18 +1405,18 @@
               const pct = Math.min(100, Math.round((cur / t.target) * 100));
               progHtml = `<div class="cos-prog"><div class="cos-prog-fill" style="width:${pct}%;background:${t.color};"></div></div><div class="cos-desc">${cur} / ${t.target} (${pct}%)</div>`;
             } else if (!owned && t.special === 'legend') {
-              progHtml = `<div class="cos-desc">오늘 1위 ${profile.stats.dailyTop1}/3 · 주간 1위 ${profile.stats.weeklyTop1}/1</div>`;
+              progHtml = `<div class="cos-desc">${isEnLang() ? `Daily #1 ${profile.stats.dailyTop1}/3 · Weekly #1 ${profile.stats.weeklyTop1}/1` : `오늘 1위 ${profile.stats.dailyTop1}/3 · 주간 1위 ${profile.stats.weeklyTop1}/1`}</div>`;
             }
             const btn = eq
-              ? `<button type="button" class="cos-btn on" disabled>장착 중</button>`
+              ? `<button type="button" class="cos-btn on" disabled>${isEnLang() ? 'Equipped' : '장착 중'}</button>`
               : owned
-                ? `<button type="button" class="cos-btn eq" data-act="eq-title" data-id="${t.id}">장착</button>`
-                : `<button type="button" class="cos-btn" disabled>미션 달성 시 해금</button>`;
+                ? `<button type="button" class="cos-btn eq" data-act="eq-title" data-id="${t.id}">${isEnLang() ? 'Equip' : '장착'}</button>`
+                : `<button type="button" class="cos-btn" disabled>${isEnLang() ? 'Unlock via Mission' : '미션 달성 시 해금'}</button>`;
             return `<div class="cos-card ${eq ? 'equipped' : (!owned ? 'locked' : '')}"><div class="cos-head"><span class="title-badge-chip" style="color:${t.color};${t.glow ? `text-shadow:0 0 8px ${t.color};` : ''}">${locTrail(t)}</span><span class="cos-desc" style="text-align:right;">${locTrailDesc(t)}</span></div>${progHtml}${btn}</div>`;
           };
-          html = `<div style="font-size:11px;font-weight:800;color:#6ee7b7;text-align:left;padding:2px 2px 0;">획득한 칭호 (${ownedList.length})</div>`
+          html = `<div style="font-size:11px;font-weight:800;color:#6ee7b7;text-align:left;padding:2px 2px 0;">${isEnLang() ? `Unlocked Titles (${ownedList.length})` : `획득한 칭호 (${ownedList.length})`}</div>`
             + ownedList.map(t => renderCard(t, true)).join('')
-            + (lockedList.length ? `<div style="font-size:11px;font-weight:800;color:#94a3b8;text-align:left;padding:8px 2px 0;">도전 중인 미션 (${lockedList.length})</div>` + lockedList.map(t => renderCard(t, false)).join('') : '');
+            + (lockedList.length ? `<div style="font-size:11px;font-weight:800;color:#94a3b8;text-align:left;padding:8px 2px 0;">${isEnLang() ? `In-Progress Missions (${lockedList.length})` : `도전 중인 미션 (${lockedList.length})`}</div>` + lockedList.map(t => renderCard(t, false)).join('') : '');
         }
         grid.innerHTML = html;
       }
@@ -1518,8 +1518,8 @@
       const rankPanel = document.getElementById('rank-panel');
       let lastRankRender = 0;
 
-      try { nickInput.value = localStorage.getItem('drone_nick') || `조종사${Math.floor(100 + Math.random() * 900)}`; }
-      catch { nickInput.value = `조종사${Math.floor(100 + Math.random() * 900)}`; }
+      try { nickInput.value = localStorage.getItem('drone_nick') || `${isEnLang() ? 'Agent' : '조종사'}${Math.floor(100 + Math.random() * 900)}`; }
+      catch { nickInput.value = `${isEnLang() ? 'Agent' : '조종사'}${Math.floor(100 + Math.random() * 900)}`; }
 
       function formatTime(sec) {
         const m = Math.floor(sec / 60), s = Math.floor(sec % 60), t = Math.floor((sec % 1) * 10);
@@ -1534,11 +1534,11 @@
       function renderModalRank() {
         const key = modalRankMode === 'time' ? (modalRankTab === 'daily' ? 'dailyTime' : 'weeklyTime') : modalRankTab;
         const list = rankings[key] || [];
-        const modeTxt = modalRankMode === 'time' ? '생존 시간' : '점수';
+        const modeTxt = isEnLang() ? (modalRankMode === 'time' ? 'Survival Time' : 'Score') : (modalRankMode === 'time' ? '생존 시간' : '점수');
         document.getElementById('modal-rank-period').textContent = modalRankTab === 'daily'
-          ? `오늘(${rankings.dailyPeriod} · KST) · ${modeTxt}` : `이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt}`;
+          ? (isEnLang() ? `Today (${rankings.dailyPeriod} · KST) · ${modeTxt}` : `오늘(${rankings.dailyPeriod} · KST) · ${modeTxt}`) : (isEnLang() ? `This Week (${rankings.weeklyPeriod} · KST) · ${modeTxt}` : `이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt}`);
         const el = document.getElementById('modal-rank-list');
-        el.innerHTML = list.length === 0 ? '<div style="text-align:center;color:#94a3b8;padding:18px;">아직 기록이 없습니다.</div>' : '';
+        el.innerHTML = list.length === 0 ? `<div style="text-align:center;color:#94a3b8;padding:18px;">${isEnLang() ? 'No records yet.' : '아직 기록이 없습니다.'}</div>` : '';
         list.slice(0, 10).forEach((e, i) => {
           const r = document.createElement('div');
           r.className = 'modal-rank-row';
@@ -1567,10 +1567,10 @@
         if (rankTab === 'live') {
           rows = [...latestState.players].sort((a, b) => b.score - a.score).slice(0, 7)
             .map(p => ({ name: p.name, score: p.score, isMe: p.id === myId, alive: p.alive }));
-          document.getElementById('rank-sub').textContent = `실시간 채널 · 배율 x${latestState.scoreMult.toFixed(1)}`;
+          document.getElementById('rank-sub').textContent = isEnLang() ? `Live Channel · x${latestState.scoreMult.toFixed(1)}` : `실시간 채널 · 배율 x${latestState.scoreMult.toFixed(1)}`;
         } else {
           rows = (rankings[rankTab] || []).slice(0, 7).map(e => ({ name: e.name, score: e.score, isMe: false, alive: true }));
-          document.getElementById('rank-sub').textContent = rankTab === 'daily' ? `오늘(${rankings.dailyPeriod})` : `이번 주(${rankings.weeklyPeriod})`;
+          document.getElementById('rank-sub').textContent = rankTab === 'daily' ? (isEnLang() ? `Today (${rankings.dailyPeriod})` : `오늘(${rankings.dailyPeriod})`) : (isEnLang() ? `This Week (${rankings.weeklyPeriod})` : `이번 주(${rankings.weeklyPeriod})`);
         }
         el.innerHTML = '';
         rows.forEach((r, idx) => {
@@ -1813,7 +1813,7 @@
             if (me && Math.hypot(me.x - ev.x, me.y - ev.y) < 420) { shakeMag = Math.max(shakeMag, dtype === 'heavy' ? 10 : 5); shakeTime = dtype === 'heavy' ? 0.24 : 0.18; }
           } else if (ev.kind === 'nearmiss' && ev.id === myId) {
             beep(660, 920, 0.1, 'sine', 0.08);
-            floatTexts.push({ x: ev.x, y: ev.y - 22, text: `스침 +${ev.bonus}`, color: '#38bdf8', life: 0.85, maxLife: 0.85 });
+            floatTexts.push({ x: ev.x, y: ev.y - 22, text: isEnLang() ? `GRAZE +${ev.bonus}` : `스침 +${ev.bonus}`, color: '#38bdf8', life: 0.85, maxLife: 0.85 });
           } else if (ev.kind === 'emp') {
             beep(880, 140, 0.35, 'sine', 0.11);
             shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 460, color: '#10b981', life: 0.55, maxLife: 0.55 });
@@ -1821,10 +1821,10 @@
           } else if (ev.kind === 'pickup') {
             if (ev.item === 'shield' || ev.item === 'shieldBonus') {
               beep(620, 980, 0.16, 'triangle', 0.1);
-              floatTexts.push({ x: ev.x, y: ev.y - 20, text: ev.item === 'shield' ? '보호막 장착!' : '보호막 보너스!', color: '#38bdf8', life: 0.95, maxLife: 0.95 });
+              floatTexts.push({ x: ev.x, y: ev.y - 20, text: isEnLang() ? (ev.item === 'shield' ? 'SHIELD ON!' : 'SHIELD BONUS!') : (ev.item === 'shield' ? '보호막 장착!' : '보호막 보너스!'), color: '#38bdf8', life: 0.95, maxLife: 0.95 });
             } else if (ev.item === 'speed') {
               beep(480, 1080, 0.18, 'sawtooth', 0.08);
-              floatTexts.push({ x: ev.x, y: ev.y - 20, text: '속도 부스트!', color: '#fbbf24', life: 0.95, maxLife: 0.95 });
+              floatTexts.push({ x: ev.x, y: ev.y - 20, text: isEnLang() ? 'SPEED BOOST!' : '속도 부스트!', color: '#fbbf24', life: 0.95, maxLife: 0.95 });
             }
           } else if (ev.kind === 'respawnStart') {
             if (ev.id === myId) {
@@ -1833,7 +1833,7 @@
               showRespawnBanner(ev.delay || 1.6);
             }
             shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 150, color: '#ef4444', width: 3.0, life: 0.42, maxLife: 0.42 });
-            floatTexts.push({ x: ev.x, y: ev.y - 24, text: ev.id === myId ? '격추! 리스폰 중...' : `${ev.name} 리스폰 중...`, color: '#fca5a5', life: 1.4, maxLife: 1.4 });
+            floatTexts.push({ x: ev.x, y: ev.y - 24, text: isEnLang() ? (ev.id === myId ? 'HIT! RESPAWNING...' : `${ev.name} Respawning...`) : (ev.id === myId ? '격추! 리스폰 중...' : `${ev.name} 리스폰 중...`), color: '#fca5a5', life: 1.4, maxLife: 1.4 });
           } else if (ev.kind === 'revive') {
             if (ev.id === myId) {
               hideRespawnBanner();
@@ -1849,11 +1849,11 @@
             }
             shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 230, color: '#10b981', width: 3.5, life: 0.55, maxLife: 0.55 });
             shockwaves.push({ x: ev.x, y: ev.y, r: 6, maxR: 165, color: '#fde047', width: 2.2, life: 0.42, maxLife: 0.42 });
-            floatTexts.push({ x: ev.x, y: ev.y - 26, text: ev.id === myId ? '리스폰!' : `${ev.name} 리스폰!`, color: '#6ee7b7', life: 1.25, maxLife: 1.25 });
+            floatTexts.push({ x: ev.x, y: ev.y - 26, text: isEnLang() ? (ev.id === myId ? 'RESPAWNED!' : `${ev.name} Respawned!`) : (ev.id === myId ? '리스폰!' : `${ev.name} 리스폰!`), color: '#6ee7b7', life: 1.25, maxLife: 1.25 });
           } else if (ev.kind === 'shieldBreak') {
             beep(720, 180, 0.25, 'triangle', 0.12);
             shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 185, color: '#38bdf8', life: 0.42, maxLife: 0.42 });
-            floatTexts.push({ x: ev.x, y: ev.y - 24, text: '보호막 방어!', color: '#38bdf8', life: 1.0, maxLife: 1.0 });
+            floatTexts.push({ x: ev.x, y: ev.y - 24, text: isEnLang() ? 'BLOCKED!' : '보호막 방어!', color: '#38bdf8', life: 1.0, maxLife: 1.0 });
             if (ev.id === myId) { shakeMag = 9; shakeTime = 0.22; }
           } else if (ev.kind === 'dash' && ev.id === myId) {
             beep(520, 180, 0.13, 'triangle', 0.09);
@@ -1895,9 +1895,9 @@
             document.getElementById('stat-wave').textContent = String(ev.wave);
             const rewardEl = document.getElementById('over-reward');
             if (rewardEl) {
-              let html = `<div>⚙ <strong>+${earnedScrap.toLocaleString()} 스크랩</strong> 획득 (보유: ${profile.scrap.toLocaleString()})</div>`;
+              let html = isEnLang() ? `<div>⚙ <strong>+${earnedScrap.toLocaleString()} Scrap</strong> earned (Total: ${profile.scrap.toLocaleString()})</div>` : `<div>⚙ <strong>+${earnedScrap.toLocaleString()} 스크랩</strong> 획득 (보유: ${profile.scrap.toLocaleString()})</div>`;
               if (newlyUnlocked.length > 0) {
-                html += `<div class="over-unlocks">` + newlyUnlocked.map(t => `<span class="title-badge-chip" style="color:${t.color};">🎉 ${t.name} 해금!</span>`).join('') + `</div>`;
+                html += `<div class="over-unlocks">` + newlyUnlocked.map(t => `<span class="title-badge-chip" style="color:${t.color};">🎉 ${locTitle(t)} ${isEnLang() ? 'Unlocked!' : '해금!'}</span>`).join('') + `</div>`;
               }
               rewardEl.innerHTML = html;
               rewardEl.style.display = 'block';
@@ -1906,10 +1906,10 @@
             if (ev.score > localBest) {
               localBest = ev.score;
               try { localStorage.setItem('drone_rt_best', String(localBest)); } catch {}
-              goalEl.textContent = '🎉 내 최고 기록 갱신!';
+              goalEl.textContent = isEnLang() ? '🎉 New Personal Best!' : '🎉 내 최고 기록 갱신!';
               goalEl.style.display = 'inline-block';
             } else if (localBest > 0) {
-              goalEl.textContent = `내 최고 기록까지 ${(localBest - ev.score).toLocaleString()}점 남음`;
+              goalEl.textContent = isEnLang() ? `${(localBest - ev.score).toLocaleString()} pts to Personal Best` : `내 최고 기록까지 ${(localBest - ev.score).toLocaleString()}점 남음`;
               goalEl.style.display = 'inline-block';
             } else {
               goalEl.style.display = 'none';
@@ -2018,7 +2018,7 @@
       }));
       const joinChannel = () => {
         ensureAudio();
-        const name = (nickInput.value || '').trim() || '조종사';
+        const name = (nickInput.value || '').trim() || (isEnLang() ? 'Agent' : '조종사');
         try { localStorage.setItem('drone_nick', name); } catch {}
         let clientId = '';
         try {
@@ -2047,7 +2047,7 @@
         if (!btnFs) return;
         const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
         btnFs.textContent = isFs ? '🗗' : '⛶';
-        btnFs.setAttribute('aria-label', isFs ? '전체화면 종료' : '전체화면');
+        btnFs.setAttribute('aria-label', isEnLang() ? (isFs ? 'Exit Fullscreen' : 'Fullscreen') : (isFs ? '전체화면 종료' : '전체화면'));
         setTimeout(resize, 80);
       }
       if (btnFs) {
@@ -2120,7 +2120,7 @@
         const sk = SKIN_MAP[profile.skin] || SKIN_MAP.default;
         const tr = TRAIL_MAP[profile.trail] || TRAIL_MAP.standard;
         const ti = TITLE_MAP[profile.title] || TITLE_MAP.rookie;
-        const nick = (nickInput.value || '조종사').trim().slice(0, 10) || '조종사';
+        const nick = (nickInput.value || (isEnLang() ? 'Agent' : '조종사')).trim().slice(0, 10) || (isEnLang() ? 'Agent' : '조종사');
         const cid = ensureClientId();
         document.getElementById('prof-scrap').textContent = (profile.scrap || 0).toLocaleString();
         document.getElementById('prof-nick').textContent = nick;
@@ -2135,11 +2135,11 @@
         document.getElementById('prof-best-hard').textContent = Math.floor(s.bestHardScore || 0).toLocaleString();
         document.getElementById('prof-best-time').textContent = formatTime(s.bestTime || 0);
         document.getElementById('prof-best-wave').textContent = Math.max(1, Math.floor(s.bestWave || 1));
-        document.getElementById('prof-d1').textContent = `1위 ${settledRankStats.dailyTop1}회`;
-        document.getElementById('prof-d3').textContent = `${settledRankStats.dailyTop3}회`;
-        document.getElementById('prof-d10').textContent = `${settledRankStats.dailyTop10}회`;
-        document.getElementById('prof-w1').textContent = `1위 ${settledRankStats.weeklyTop1}회`;
-        document.getElementById('prof-w3').textContent = `${settledRankStats.weeklyTop3}회`;
+        document.getElementById('prof-d1').textContent = isEnLang() ? `#1 ${settledRankStats.dailyTop1}x` : `1위 ${settledRankStats.dailyTop1}회`;
+        document.getElementById('prof-d3').textContent = isEnLang() ? `${settledRankStats.dailyTop3}x` : `${settledRankStats.dailyTop3}회`;
+        document.getElementById('prof-d10').textContent = isEnLang() ? `${settledRankStats.dailyTop10}x` : `${settledRankStats.dailyTop10}회`;
+        document.getElementById('prof-w1').textContent = isEnLang() ? `#1 ${settledRankStats.weeklyTop1}x` : `1위 ${settledRankStats.weeklyTop1}회`;
+        document.getElementById('prof-w3').textContent = isEnLang() ? `${settledRankStats.weeklyTop3}x` : `${settledRankStats.weeklyTop3}회`;
 
         document.getElementById('prof-games').textContent = Math.floor(s.games || 0).toLocaleString();
         document.getElementById('prof-kills').textContent = Math.floor(s.totalKills || 0).toLocaleString();
@@ -2166,7 +2166,7 @@
       document.getElementById('btn-close-profile').addEventListener('click', () => document.getElementById('overlay-profile').classList.add('hidden'));
       document.getElementById('btn-prof-edit-nick').addEventListener('click', () => {
         const cur = (nickInput.value || '').trim();
-        const next = window.prompt('새 닉네임을 입력하세요 (최대 10자)', cur);
+        const next = window.prompt(isEnLang() ? 'Enter new nickname (max 10 chars)' : '새 닉네임을 입력하세요 (최대 10자)', cur);
         if (next === null) return;
         const clean = next.trim().slice(0, 10);
         if (!clean) return;
@@ -3760,7 +3760,7 @@
         const endAt = Date.now() + delaySec * 1000;
         const tick = () => {
           const left = Math.max(0, (endAt - Date.now()) / 1000);
-          main.textContent = left > 0 ? `${left.toFixed(1)}초 후 리스폰` : '리스폰!';
+          main.textContent = isEnLang() ? (left > 0 ? `Respawn in ${left.toFixed(1)}s` : 'RESPAWN!') : (left > 0 ? `${left.toFixed(1)}초 후 리스폰` : '리스폰!');
         };
         tick();
         el.classList.add('show');
@@ -3788,30 +3788,30 @@
         const isActive = reviveState.active && remMs > 0;
         box.classList.toggle('inactive', !isActive);
         if (isActive) {
-          title.textContent = '부활권 활성화';
+          title.textContent = isEnLang() ? 'Pass Active' : '부활권 활성화';
           badge.style.display = 'inline-block';
           timer.style.display = 'inline-block';
           timer.textContent = formatMMSS(remMs);
           desc.textContent = reviveState.usesLeft !== null
-            ? `남은 시간 동안 자동 부활 (잔여 ${reviveState.usesLeft}회)`
-            : '남은 시간 동안 매 판 1회 안전 위치로 자동 리스폰됩니다.';
+            ? (isEnLang() ? `Auto-respawn while active (${reviveState.usesLeft} left)` : `남은 시간 동안 자동 부활 (잔여 ${reviveState.usesLeft}회)`)
+            : (isEnLang() ? '1 safe auto-respawn per match while active.' : '남은 시간 동안 매 판 1회 안전 위치로 자동 리스폰됩니다.');
           btn.style.display = 'none';
         } else {
           reviveState.active = false;
-          title.textContent = '5분 부활권';
+          title.textContent = isEnLang() ? '5-Min Respawn Pass' : '5분 부활권';
           badge.style.display = 'none';
           timer.style.display = 'none';
-          desc.textContent = '광고를 시청하고 5분 동안 매 판 1회 자동 리스폰하세요.';
+          desc.textContent = isEnLang() ? 'Watch an ad for 1 auto-respawn/match for 5m.' : '광고를 시청하고 5분 동안 매 판 1회 자동 리스폰하세요.';
           btn.style.display = 'flex';
           if (reviveState.adMode === 'disabled' || reviveState.adMode === 'unavailable') {
             btn.disabled = true;
-            btn.innerHTML = '<span>⏳</span><span>광고 준비 중</span>';
+            btn.innerHTML = `<span>⏳</span><span>${isEnLang() ? 'Ad Unavailable' : '광고 준비 중'}</span>`;
           } else if (reviveState.busy) {
             btn.disabled = true;
-            btn.innerHTML = '<span>⏳</span><span>광고 로딩 중...</span>';
+            btn.innerHTML = `<span>⏳</span><span>${isEnLang() ? 'Loading Ad...' : '광고 로딩 중...'}</span>`;
           } else {
             btn.disabled = false;
-            btn.innerHTML = `<span>▶</span><span>${reviveState.adMode === 'mock' ? '광고 보고 부활권 받기 (테스트)' : '광고 보고 부활권 받기'}</span>`;
+            btn.innerHTML = `<span>▶</span><span>${isEnLang() ? (reviveState.adMode === 'mock' ? 'Watch Ad for Pass (Test)' : 'Watch Ad for Pass') : (reviveState.adMode === 'mock' ? '광고 보고 부활권 받기 (테스트)' : '광고 보고 부활권 받기')}</span>`;
           }
         }
         msg.textContent = reviveState.message || '';
@@ -3824,7 +3824,7 @@
               const prevMuted = muted;
               window.CrazyGames.SDK.ad.requestAd('rewarded', {
                 adStarted: () => { muted = true; },
-                adError: () => { muted = prevMuted; resolve({ completed: false, error: '광고를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' }); },
+                adError: () => { muted = prevMuted; resolve({ completed: false, error: isEnLang() ? 'Failed to load ad. Please try again later.' : '광고를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' }); },
                 adFinished: () => { muted = prevMuted; resolve({ completed: true }); }
               });
               return;
@@ -3848,11 +3848,11 @@
                 const left = Math.max(0, (dur - elapsed) / 1000).toFixed(1);
                 if (elapsed >= dur) {
                   clearInterval(iv);
-                  sec.textContent = '시청 완료! 버튼을 눌러 지급받으세요.';
+                  sec.textContent = isEnLang() ? 'Complete! Tap to claim your pass.' : '시청 완료! 버튼을 눌러 지급받으세요.';
                   btnFinish.disabled = false;
                   btnFinish.style.opacity = '1';
                 } else {
-                  sec.textContent = `시청 중... ${left}초`;
+                  sec.textContent = isEnLang() ? `Watching... ${left}s` : `시청 중... ${left}초`;
                 }
               }, 80);
               const cleanup = () => {
@@ -3861,11 +3861,11 @@
                 btnCancel.onclick = null;
                 btnFinish.onclick = null;
               };
-              btnCancel.onclick = () => { cleanup(); resolve({ completed: false, error: '광고가 중도 종료되어 부활권이 지급되지 않았습니다.' }); };
+              btnCancel.onclick = () => { cleanup(); resolve({ completed: false, error: isEnLang() ? 'Ad closed early. Pass was not granted.' : '광고가 중도 종료되어 부활권이 지급되지 않았습니다.' }); };
               btnFinish.onclick = () => { cleanup(); resolve({ completed: true }); };
               return;
             }
-            resolve({ completed: false, error: '현재 광고를 이용할 수 없습니다.' });
+            resolve({ completed: false, error: isEnLang() ? 'Ads are currently unavailable.' : '현재 광고를 이용할 수 없습니다.' });
           });
         }
       };
@@ -3882,25 +3882,25 @@
       socket.on('revivePass:status', (st) => applyPassStatus(st));
       socket.on('revivePass:granted', (st) => {
         reviveState.busy = false;
-        reviveState.message = st && st.isTest ? '테스트 모드로 5분 부활권이 활성화되었습니다.' : '5분 부활권이 활성화되었습니다!';
+        reviveState.message = isEnLang() ? (st && st.isTest ? '5-Min Pass activated (Test Mode).' : '5-Min Respawn Pass activated!') : (st && st.isTest ? '테스트 모드로 5분 부활권이 활성화되었습니다.' : '5분 부활권이 활성화되었습니다!');
         applyPassStatus(st);
       });
       socket.on('revivePass:adError', (err) => {
         reviveState.busy = false;
-        reviveState.message = (err && err.message) || '광고 요청에 실패했습니다.';
+        reviveState.message = (err && err.message) || (isEnLang() ? 'Ad request failed.' : '광고 요청에 실패했습니다.');
         renderReviveUI();
       });
       socket.on('revivePass:adReady', async (payload) => {
         if (!payload || !payload.nonce) {
           reviveState.busy = false;
-          reviveState.message = '광고 토큰 발급에 실패했습니다.';
+          reviveState.message = isEnLang() ? 'Failed to issue ad token.' : '광고 토큰 발급에 실패했습니다.';
           renderReviveUI();
           return;
         }
         const res = await AdAdapter.showRewarded(payload.adMode || reviveState.adMode);
         if (!res.completed) {
           reviveState.busy = false;
-          reviveState.message = res.error || '광고가 취소되었습니다.';
+          reviveState.message = res.error || (isEnLang() ? 'Ad canceled.' : '광고가 취소되었습니다.');
           socket.emit('revivePass:claimAd', { clientId: ensureClientId(), nonce: payload.nonce, completed: false });
           renderReviveUI();
           return;
@@ -4120,6 +4120,7 @@
         // Respawn Banner & Mock Ad overlay
         setTxt('.respawn-kicker', isKo ? '격추됨 · 부활권 발동' : 'HIT · RESPAWN PASS ACTIVE');
         setTxt('.respawn-sub', isKo ? '안전 위치로 이동 · 3초 무적' : 'Moving to safe spot · 3s shield');
+        setTxt('.mock-ad-card > div:first-child', isKo ? 'TEST MODE · 모의 광고' : 'TEST MODE · MOCK AD');
         setTxt('.mock-ad-card h2', isKo ? '보상형 광고 테스트' : 'Rewarded Ad Test');
         setTxt('.mock-ad-card p', isKo ? '실제 SDK 연결 전 테스트용 모의 재생 화면입니다.' : 'Mock ad preview before connecting live SDK.');
         setTxt('#btn-mock-cancel', isKo ? '중도 종료' : 'Cancel');
