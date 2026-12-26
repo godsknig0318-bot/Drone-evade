@@ -3567,13 +3567,16 @@
         }
 
         // Real-time RTT Ping monitor (Socket.IO ack every 2s)
+      let smoothedPing = null;
       function updatePingUI(ms) {
         const rTag = (activeRegion || 'asia').toUpperCase();
         const isValid = (typeof ms === 'number' && isFinite(ms));
-        const txt = isValid ? `${Math.round(ms)}ms` : '--ms';
-        const lobTxt = isValid ? `${rTag} · ${Math.round(ms)}ms` : `${rTag} · ...`;
+        if (!isValid) smoothedPing = null;
+        const shown = isValid ? Math.round(ms) : null;
+        const txt = isValid ? `${shown}ms` : '--ms';
+        const lobTxt = isValid ? `${rTag} · ${shown}ms` : `${rTag} · ...`;
         const color = !isValid ? '#94a3b8'
-          : (ms < 80 ? '#34d399' : (ms <= 160 ? '#fbbf24' : '#fb7185'));
+          : (shown < 80 ? '#34d399' : (shown <= 160 ? '#fbbf24' : '#fb7185'));
         const hudPing = document.getElementById('hud-ping');
         if (hudPing) { hudPing.textContent = txt; hudPing.style.color = color; }
         const lobVal = document.getElementById('lobby-ping-val');
@@ -3592,12 +3595,14 @@
           if (done) return;
           done = true;
           clearTimeout(timer);
-          updatePingUI(Math.max(1, performance.now() - sent));
+          const rtt = Math.max(1, performance.now() - sent);
+          smoothedPing = (smoothedPing === null) ? rtt : (smoothedPing * 0.7 + rtt * 0.3);
+          updatePingUI(smoothedPing);
         });
       }
-      socket.on('connect', () => setTimeout(measurePing, 250));
+      socket.on('connect', () => { smoothedPing = null; setTimeout(measurePing, 250); });
       socket.on('disconnect', () => updatePingUI(null));
-      setInterval(measurePing, 2000);
+      setInterval(measurePing, 3500);
       setTimeout(measurePing, 600);
 
       requestAnimationFrame(frame);
