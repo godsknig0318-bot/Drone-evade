@@ -3671,11 +3671,21 @@
 
         // Real-time RTT Ping monitor (Socket.IO ack every 2s)
       var smoothedPing = null;
-      function updatePingUI(ms) {
+      var pingInFlight = false;
+      var lastPingUpdateAt = 0;
+      function updatePingUI(ms, force) {
+        const now = Date.now();
         const rTag = (activeRegion || 'asia').toUpperCase();
         const isValid = (typeof ms === 'number' && isFinite(ms));
-        if (!isValid) smoothedPing = null;
-        const shown = isValid ? Math.round(ms) : null;
+        if (!isValid) {
+          smoothedPing = null;
+          lastPingUpdateAt = 0;
+        } else if (!force && lastPingUpdateAt && now - lastPingUpdateAt < 3200) {
+          return;
+        } else {
+          lastPingUpdateAt = now;
+        }
+        const shown = isValid ? Math.max(1, Math.round(ms / 5) * 5) : null;
         const txt = isValid ? `${shown}ms` : '--ms';
         const lobTxt = isValid ? `${rTag} · ${shown}ms` : `${rTag} · ...`;
         const color = !isValid ? '#94a3b8'
@@ -3689,24 +3699,29 @@
         const lobDot = document.getElementById('lobby-ping-dot');
         if (lobDot) { lobDot.style.background = color; lobDot.style.boxShadow = `0 0 6px ${color}`; }
       }
-      function measurePing() {
-        if (!socket || !socket.connected) { updatePingUI(null); return; }
+      function measurePing(force) {
+        if (!socket || !socket.connected) { updatePingUI(null, true); return; }
+        if (pingInFlight) return;
+        pingInFlight = true;
         const sent = performance.now();
         let done = false;
-        const timer = setTimeout(() => { if (!done) { done = true; updatePingUI(null); } }, 4000);
+        const timer = setTimeout(() => {
+          if (!done) { done = true; pingInFlight = false; updatePingUI(null, true); }
+        }, 4000);
         socket.emit('pingCheck', sent, () => {
           if (done) return;
           done = true;
+          pingInFlight = false;
           clearTimeout(timer);
           const rtt = Math.max(1, performance.now() - sent);
-          smoothedPing = (smoothedPing === null) ? rtt : (smoothedPing * 0.7 + rtt * 0.3);
-          updatePingUI(smoothedPing);
+          smoothedPing = (smoothedPing === null) ? rtt : (smoothedPing * 0.75 + rtt * 0.25);
+          updatePingUI(smoothedPing, !!force);
         });
       }
-      socket.on('connect', () => { smoothedPing = null; setTimeout(measurePing, 250); });
-      socket.on('disconnect', () => updatePingUI(null));
-      setInterval(measurePing, 3500);
-      setTimeout(measurePing, 600);
+      socket.on('connect', () => { smoothedPing = null; pingInFlight = false; lastPingUpdateAt = 0; setTimeout(() => measurePing(true), 300); });
+      socket.on('disconnect', () => { pingInFlight = false; updatePingUI(null, true); });
+      setInterval(() => measurePing(false), 3500);
+      setTimeout(() => measurePing(true), 600);
 
       requestAnimationFrame(frame);
       }
