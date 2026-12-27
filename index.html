@@ -35,12 +35,34 @@
     .hud-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .hud-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .hud-pill {
-      display: flex; flex-direction: column; padding: 5px 10px; border-radius: 10px;
-      background: rgba(8, 13, 23, 0.74); border: 1px solid rgba(148, 163, 184, 0.16);
-      backdrop-filter: blur(8px); min-width: 58px;
+      position: relative;
+      display: flex; flex-direction: column; padding: 5px 10px; border-radius: 6px;
+      background: linear-gradient(180deg, rgba(13, 22, 38, 0.84), rgba(6, 11, 20, 0.86));
+      border: 1px solid rgba(125, 211, 252, 0.26);
+      backdrop-filter: blur(6px); min-width: 58px;
+      box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.08);
     }
-    .hud-pill.accent { border-color: rgba(56, 189, 248, 0.35); }
-    .hud-pill.combo-active { border-color: rgba(245, 158, 11, 0.65); box-shadow: 0 0 12px rgba(245, 158, 11, 0.25); }
+    .hud-pill::before, .hud-pill::after {
+      content: ''; position: absolute; width: 6px; height: 6px; pointer-events: none;
+      border-color: rgba(34, 211, 238, 0.72); border-style: solid;
+    }
+    .hud-pill::before { top: -1px; left: -1px; border-width: 1.5px 0 0 1.5px; }
+    .hud-pill::after { bottom: -1px; right: -1px; border-width: 0 1.5px 1.5px 0; }
+    .hud-pill.accent { border-color: rgba(34, 211, 238, 0.48); }
+    .hud-pill.combo-active { border-color: rgba(245, 158, 11, 0.68); box-shadow: 0 0 10px rgba(245, 158, 11, 0.28); }
+    .hud-pill.combo-active::before, .hud-pill.combo-active::after { border-color: rgba(251, 191, 36, 0.9); }
+    .hud-pill.combo-tier2 { border-color: rgba(251, 146, 60, 0.88); box-shadow: 0 0 16px rgba(249, 115, 22, 0.44), inset 0 0 8px rgba(245, 158, 11, 0.14); }
+    .hud-pill.combo-tier2 #hud-combo { color: #fdba74; text-shadow: 0 0 8px rgba(251, 146, 60, 0.65); }
+    .hud-pill.combo-tier2::before, .hud-pill.combo-tier2::after { border-color: #fb923c; }
+    .hud-pill.combo-tier3 { border-color: rgba(251, 113, 133, 0.95); box-shadow: 0 0 22px rgba(244, 63, 94, 0.56), inset 0 0 10px rgba(251, 191, 36, 0.2); }
+    .hud-pill.combo-tier3 #hud-combo { color: #fef08a; text-shadow: 0 0 10px rgba(244, 63, 94, 0.8); }
+    .hud-pill.combo-tier3::before, .hud-pill.combo-tier3::after { border-color: #fb7185; }
+    #overlay-gameover .card { position: relative; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.42); background: linear-gradient(180deg, rgba(11, 18, 32, 0.94), rgba(6, 10, 18, 0.96)); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(186, 230, 253, 0.1); }
+    #overlay-gameover .card::before, #overlay-gameover .card::after { content: ''; position: absolute; width: 12px; height: 12px; pointer-events: none; border-color: #22d3ee; border-style: solid; }
+    #overlay-gameover .card::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    #overlay-gameover .card::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+    #overlay-gameover .stat-box { position: relative; border-radius: 6px; border: 1px solid rgba(125, 211, 252, 0.24); background: rgba(15, 23, 42, 0.78); }
+    #overlay-gameover .stat-box .val { font-variant-numeric: tabular-nums; }
     .combo-bar-wrap { width: 100%; height: 3px; background: rgba(148,163,184,0.2); border-radius: 2px; margin-top: 2px; overflow: hidden; }
     .combo-bar-fill { height: 100%; width: 0%; background: var(--amber); transition: width 0.08s linear; }
     #status-bars {
@@ -1769,7 +1791,10 @@
           document.getElementById('hud-score').textContent = Math.floor(me.score).toLocaleString();
           document.getElementById('hud-combo').textContent = `x${me.combo}`;
           document.getElementById('hud-wave').textContent = String(me.wave);
-          document.getElementById('hud-combo-pill').classList.toggle('combo-active', me.combo > 1);
+          const _cp = document.getElementById('hud-combo-pill');
+          _cp.classList.toggle('combo-active', me.combo >= 2);
+          _cp.classList.toggle('combo-tier2', me.combo >= 3 && me.combo < 5);
+          _cp.classList.toggle('combo-tier3', me.combo >= 5);
           document.getElementById('combo-bar-fill').style.width = me.combo > 1 ? `${Math.min(100, (me.comboTime / 3.0) * 100)}%` : '0%';
           mySpeedBoost = me.speedBoost || 0;
           myShield = me.shield || 0;
@@ -2575,73 +2600,117 @@
         const cx = WORLD_W / 2, cy = WORLD_H / 2;
 
         if (theme === 'desert') {
-          // 1. Warm muted sandstone desert base
-          g.fillStyle = '#c4a67c';
+          // 'desert' slot — NORMAL Mode: Post-Rain Dawn/Night Blue-Slate Tactical Intersection
+          g.fillStyle = '#1e2633';
           g.fillRect(0, 0, WORLD_W, WORLD_H);
 
-          // Soft dune & sand grain texture (deterministic-feel)
+          // Cold dark stone sidewalk blocks with thin grout lines
           let seed = 42;
           const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-          for (let i = 0; i < 420; i++) {
-            const x = rand() * WORLD_W, y = rand() * WORLD_H;
-            const r = 18 + rand() * 55;
-            g.fillStyle = rand() > 0.5 ? 'rgba(222,196,154,0.22)' : 'rgba(138,108,70,0.16)';
-            g.beginPath(); g.ellipse(x, y, r, r * 0.55, rand() * Math.PI, 0, Math.PI * 2); g.fill();
+          const tw = 64, th = 64;
+          for (let y = 0; y < WORLD_H; y += th) {
+            for (let x = 0; x < WORLD_W; x += tw) {
+              const shade = Math.floor(rand() * 10);
+              g.fillStyle = `rgb(${28 + shade}, ${36 + shade}, ${49 + shade})`;
+              g.fillRect(x, y, tw - 1.5, th - 1.5);
+            }
           }
 
-          // 2. Concrete airfield tarmac pad (rounded outer apron + cross runway)
-          g.fillStyle = '#5c6066';
-          g.beginPath(); g.roundRect(140, 110, WORLD_W - 280, WORLD_H - 220, 72); g.fill();
-          // Dusty sand drift blending at apron edges
-          g.strokeStyle = 'rgba(196,166,124,0.55)'; g.lineWidth = 34;
-          g.beginPath(); g.roundRect(140, 110, WORLD_W - 280, WORLD_H - 220, 72); g.stroke();
+          // Deep slate wet crossroad asphalt (#111824 ~ #1B2434)
+          const hRoadGrad = g.createLinearGradient(0, cy - 172, 0, cy + 172);
+          hRoadGrad.addColorStop(0, '#111824');
+          hRoadGrad.addColorStop(0.5, '#1b2434');
+          hRoadGrad.addColorStop(1, '#111824');
+          g.fillStyle = hRoadGrad;
+          g.fillRect(0, cy - 172, WORLD_W, 344);
 
-          // Main horizontal & vertical tarmac runways
-          g.fillStyle = '#52565c';
-          g.fillRect(0, cy - 170, WORLD_W, 340);
+          const vRoadGrad = g.createLinearGradient(cx - 190, 0, cx + 190, 0);
+          vRoadGrad.addColorStop(0, '#111824');
+          vRoadGrad.addColorStop(0.5, '#1a2333');
+          vRoadGrad.addColorStop(1, '#111824');
+          g.fillStyle = vRoadGrad;
           g.fillRect(cx - 190, 0, 380, WORLD_H);
 
-          // Subtle concrete slab seam grid
-          g.strokeStyle = 'rgba(30,34,40,0.28)'; g.lineWidth = 1.6;
-          for (let x = 0; x <= WORLD_W; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WORLD_H); g.stroke(); }
-          for (let y = 0; y <= WORLD_H; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(WORLD_W, y); g.stroke(); }
+          // Crisp curb edge separation lines
+          g.strokeStyle = 'rgba(148,163,184,0.22)'; g.lineWidth = 3;
+          g.strokeRect(0, cy - 172, WORLD_W, 344);
+          g.strokeRect(cx - 190, 0, 380, WORLD_H);
 
-          // Painted yellow taxi guide curves
-          g.strokeStyle = 'rgba(234,179,8,0.58)'; g.lineWidth = 5;
+          // Soft wet sheen puddles on asphalt & stone
+          for (let i = 0; i < 20; i++) {
+            const px = 110 + rand() * (WORLD_W - 220);
+            const py = 110 + rand() * (WORLD_H - 220);
+            const rx = 28 + rand() * 56, ry = 16 + rand() * 34;
+            g.fillStyle = 'rgba(34,211,238,0.055)';
+            g.beginPath(); g.ellipse(px, py, rx, ry, rand() * Math.PI, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = 'rgba(186,230,253,0.09)'; g.lineWidth = 1.2; g.stroke();
+          }
+
+          // Subtle amber turn-guide corner arcs
+          g.strokeStyle = 'rgba(251,191,36,0.34)'; g.lineWidth = 4;
           const cr = 180;
-          g.beginPath(); g.arc(cx - 190 - cr, cy - 170 - cr, cr, 0, Math.PI / 2); g.stroke();
-          g.beginPath(); g.arc(cx + 190 + cr, cy - 170 - cr, cr, Math.PI / 2, Math.PI); g.stroke();
-          g.beginPath(); g.arc(cx - 190 - cr, cy + 170 + cr, cr, -Math.PI / 2, 0); g.stroke();
-          g.beginPath(); g.arc(cx + 190 + cr, cy + 170 + cr, cr, Math.PI, Math.PI * 1.5); g.stroke();
+          g.beginPath(); g.arc(cx - 190 - cr, cy - 172 - cr, cr, 0, Math.PI / 2); g.stroke();
+          g.beginPath(); g.arc(cx + 190 + cr, cy - 172 - cr, cr, Math.PI / 2, Math.PI); g.stroke();
+          g.beginPath(); g.arc(cx - 190 - cr, cy + 172 + cr, cr, -Math.PI / 2, 0); g.stroke();
+          g.beginPath(); g.arc(cx + 190 + cr, cy + 172 + cr, cr, Math.PI, Math.PI * 1.5); g.stroke();
 
-          // White dashed centerlines
-          g.strokeStyle = 'rgba(241,245,249,0.52)'; g.lineWidth = 6; g.setLineDash([36, 28]);
+          // Softly glowing ice-white dashed centerlines
+          g.strokeStyle = 'rgba(224,242,254,0.38)'; g.lineWidth = 5; g.setLineDash([36, 28]);
           g.beginPath(); g.moveTo(80, cy); g.lineTo(WORLD_W - 80, cy); g.stroke();
           g.beginPath(); g.moveTo(cx, 70); g.lineTo(cx, WORLD_H - 70); g.stroke();
           g.setLineDash([]);
 
-          // Runway threshold zebra stripes
-          g.fillStyle = 'rgba(241,245,249,0.48)';
+          // Ice-white crosswalk zebra stripes on all 4 intersection approaches
+          g.fillStyle = 'rgba(224,242,254,0.32)';
           for (let i = -3; i <= 3; i++) {
-            g.fillRect(190, cy + i * 38 - 10, 62, 18);
-            g.fillRect(WORLD_W - 252, cy + i * 38 - 10, 62, 18);
+            g.fillRect(cx - 295, cy + i * 40 - 10, 68, 18);
+            g.fillRect(cx + 227, cy + i * 40 - 10, 68, 18);
+            g.fillRect(cx + i * 42 - 11, cy - 265, 20, 64);
+            g.fillRect(cx + i * 42 - 11, cy + 201, 20, 64);
           }
 
-          // Subtle tactical circles on left & right of runway
-          g.strokeStyle = 'rgba(241,245,249,0.34)'; g.lineWidth = 4;
-          g.beginPath(); g.arc(380, cy, 48, 0, Math.PI * 2); g.stroke();
-          g.beginPath(); g.arc(WORLD_W - 380, cy, 48, 0, Math.PI * 2); g.stroke();
+          // Tactical reticle ring in intersection center & side lanes
+          g.strokeStyle = 'rgba(34,211,238,0.28)'; g.lineWidth = 3;
+          g.beginPath(); g.arc(cx, cy, 86, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = 'rgba(186,230,253,0.22)'; g.lineWidth = 2.5;
+          g.beginPath(); g.arc(380, cy, 46, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(WORLD_W - 380, cy, 46, 0, Math.PI * 2); g.stroke();
 
-          // Curved tire skid marks
-          g.strokeStyle = 'rgba(24,26,30,0.22)'; g.lineWidth = 6;
-          g.beginPath(); g.moveTo(420, cy + 80); g.quadraticCurveTo(cx, cy - 110, WORLD_W - 440, cy + 60); g.stroke();
-          g.beginPath(); g.moveTo(460, cy + 100); g.quadraticCurveTo(cx, cy - 88, WORLD_W - 420, cy + 80); g.stroke();
+          // Subtle curved tire skid marks for wet road realism
+          g.strokeStyle = 'rgba(7,10,16,0.42)'; g.lineWidth = 6;
+          g.beginPath(); g.moveTo(420, cy + 82); g.quadraticCurveTo(cx, cy - 108, WORLD_W - 440, cy + 62); g.stroke();
+          g.beginPath(); g.moveTo(460, cy + 102); g.quadraticCurveTo(cx, cy - 86, WORLD_W - 420, cy + 82); g.stroke();
 
-          // Military perimeter barrier border
-          g.strokeStyle = '#7c6a52'; g.lineWidth = 22;
-          g.strokeRect(11, 11, WORLD_W - 22, WORLD_H - 22);
-          g.strokeStyle = '#a69173'; g.lineWidth = 6;
-          g.strokeRect(20, 20, WORLD_W - 40, WORLD_H - 40);
+          // Cool cyan & white-blue corner streetlamp glow pools
+          const nLamps = [
+            { x: 160, y: 150, col: '34,211,238' },
+            { x: WORLD_W - 160, y: 150, col: '186,230,253' },
+            { x: 160, y: WORLD_H - 150, col: '186,230,253' },
+            { x: WORLD_W - 160, y: WORLD_H - 150, col: '34,211,238' },
+            { x: cx - 340, y: cy - 230, col: '34,211,238' },
+            { x: cx + 340, y: cy - 230, col: '186,230,253' },
+            { x: cx - 340, y: cy + 230, col: '186,230,253' },
+            { x: cx + 340, y: cy + 230, col: '34,211,238' }
+          ];
+          for (const lp of nLamps) {
+            const grad = g.createRadialGradient(lp.x, lp.y, 12, lp.x, lp.y, 270);
+            grad.addColorStop(0, `rgba(${lp.col},0.16)`);
+            grad.addColorStop(1, `rgba(${lp.col},0)`);
+            g.fillStyle = grad;
+            g.fillRect(lp.x - 270, lp.y - 270, 540, 540);
+          }
+
+          // Edge vignette + crisp cyan-slate perimeter barrier
+          const vig = g.createRadialGradient(cx, cy, Math.min(WORLD_W, WORLD_H) * 0.28, cx, cy, Math.max(WORLD_W, WORLD_H) * 0.62);
+          vig.addColorStop(0, 'rgba(6,10,18,0)');
+          vig.addColorStop(1, 'rgba(4,7,13,0.42)');
+          g.fillStyle = vig;
+          g.fillRect(0, 0, WORLD_W, WORLD_H);
+
+          g.strokeStyle = 'rgba(34,211,238,0.45)'; g.lineWidth = 4;
+          g.strokeRect(10, 10, WORLD_W - 20, WORLD_H - 20);
+          g.strokeStyle = '#0c1320'; g.lineWidth = 8;
+          g.strokeRect(4, 4, WORLD_W - 8, WORLD_H - 8);
         } else {
           // 'rainy' — Rainy Night Urban Plaza (Channel 3 · Overdrive/HARD)
           g.fillStyle = '#1e2733';
@@ -2654,13 +2723,13 @@
           for (let y = 0; y < WORLD_H; y += th) {
             for (let x = 0; x < WORLD_W; x += tw) {
               const shade = Math.floor(rand() * 14);
-              g.fillStyle = `rgb(${28 + shade}, ${38 + shade}, ${50 + shade})`;
+              g.fillStyle = `rgb(${18 + shade}, ${21 + shade}, ${30 + shade})`;
               g.fillRect(x, y, tw - 1.5, th - 1.5);
             }
           }
 
           // Crossroad dark wet asphalt plaza lanes
-          g.fillStyle = '#1a222d';
+          g.fillStyle = '#0e1118';
           g.fillRect(0, cy - 165, WORLD_W, 330);
           g.fillRect(cx - 190, 0, 380, WORLD_H);
 
@@ -2692,14 +2761,14 @@
 
           // Corner cyan & warm amber streetlamp glow pools
           const lamps = [
-            { x: 160, y: 150, col: '56,189,248' },
-            { x: WORLD_W - 160, y: 150, col: '251,191,36' },
-            { x: 160, y: WORLD_H - 150, col: '251,191,36' },
-            { x: WORLD_W - 160, y: WORLD_H - 150, col: '56,189,248' },
-            { x: cx - 340, y: cy - 230, col: '251,191,36' },
-            { x: cx + 340, y: cy - 230, col: '56,189,248' },
-            { x: cx - 340, y: cy + 230, col: '56,189,248' },
-            { x: cx + 340, y: cy + 230, col: '251,191,36' }
+            { x: 160, y: 150, col: '239,68,68' },
+            { x: WORLD_W - 160, y: 150, col: '245,158,11' },
+            { x: 160, y: WORLD_H - 150, col: '245,158,11' },
+            { x: WORLD_W - 160, y: WORLD_H - 150, col: '239,68,68' },
+            { x: cx - 340, y: cy - 230, col: '239,68,68' },
+            { x: cx + 340, y: cy - 230, col: '245,158,11' },
+            { x: cx - 340, y: cy + 230, col: '245,158,11' },
+            { x: cx + 340, y: cy + 230, col: '239,68,68' }
           ];
           for (const lp of lamps) {
             const grad = g.createRadialGradient(lp.x, lp.y, 12, lp.x, lp.y, 260);
@@ -2803,11 +2872,11 @@
         // Theme-matched full-viewport vignette backdrop so no raw black void ever shows outside world bounds
         const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.5, Math.min(width, height) * 0.15, width * 0.5, height * 0.5, Math.max(width, height) * 0.75);
         if (mapTheme === 'rainy') {
-          bgGrad.addColorStop(0, '#0f172a');
-          bgGrad.addColorStop(1, '#04070d');
+          bgGrad.addColorStop(0, '#190c12');
+          bgGrad.addColorStop(1, '#040509');
         } else {
-          bgGrad.addColorStop(0, '#1f1914');
-          bgGrad.addColorStop(1, '#090705');
+          bgGrad.addColorStop(0, '#141d2b');
+          bgGrad.addColorStop(1, '#060a12');
         }
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, width, height);
