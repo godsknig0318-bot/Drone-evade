@@ -213,6 +213,12 @@
     .revive-timer { font-size: 14px; font-weight: 900; color: #6ee7b7; font-variant-numeric: tabular-nums; }
     .revive-desc { font-size: 11.5px; color: rgba(203,213,225,0.88); line-height: 1.35; }
     .revive-btn { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.55); background: rgba(14,165,233,0.22); color: #e0f2fe; font-size: 12.5px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .revive-actions { display: flex; gap: 6px; width: 100%; }
+    .revive-actions .revive-btn { flex: 1; min-width: 0; }
+    .revive-scrap-btn { flex: 0 0 auto; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(251,191,36,0.55); background: rgba(251,191,36,0.16); color: #fde68a; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+    .revive-scrap-btn.full { flex: 1; width: 100%; }
+    .revive-scrap-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    #server-wake-banner { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 100; padding: 7px 14px; border-radius: 999px; background: rgba(2,6,23,0.9); border: 1px solid rgba(56,189,248,0.65); color: #bae6fd; font-size: 12px; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,0.45); pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
     .revive-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .revive-msg { font-size: 11px; color: #fde68a; min-height: 14px; }
     #mock-ad-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(2,6,23,0.88); display: flex; align-items: center; justify-content: center; padding: 18px; }
@@ -741,6 +747,7 @@
   </style>
 </head>
 <body>
+  <div id="server-wake-banner" class="hidden">⏳ 서버를 깨우는 중입니다... (첫 접속 시 최대 약 50초 소요)</div>
   <div id="game-container">
     <canvas id="game-canvas"></canvas>
     <div id="danger-vignette"></div>
@@ -920,7 +927,10 @@
                   <div class="revive-desc" id="revive-desc">매 판 1회 자동 리스폰</div>
                 </div>
               </div>
-              <button type="button" class="revive-btn" id="btn-watch-revive"><span>▶</span><span>광고 보고 부활권 받기</span></button>
+              <div class="revive-actions">
+                <button type="button" class="revive-btn" id="btn-watch-revive"><span>▶</span><span>광고 보고 부활권 받기</span></button>
+                <button type="button" class="revive-scrap-btn" id="btn-buy-revive-scrap"><span>⚙ 300</span></button>
+              </div>
               <div class="revive-msg" id="revive-msg"></div>
             </div>
 
@@ -1321,12 +1331,20 @@
           tp.style.textShadow = t.glow ? `0 0 8px ${t.color}` : 'none';
         }
       }
-      function checkTitleUnlocks() {
+      const RANK_TITLE_STATS = new Set(['dailyTop10', 'dailyTop3', 'dailyTop1', 'weeklyTop3', 'weeklyTop1']);
+      function checkTitleUnlocks(allowRankTitles = false) {
         const newly = [];
         for (const t of TITLES) {
           if (profile.ownedTitles.includes(t.id)) continue;
           if (t.special === 'legend') {
-            if (profile.stats.dailyTop1 >= 3 || profile.stats.weeklyTop1 >= 1) {
+            if (!allowRankTitles) continue;
+            if (settledRankStats.dailyTop1 >= 3 || settledRankStats.weeklyTop1 >= 1) {
+              profile.ownedTitles.push(t.id);
+              newly.push(t);
+            }
+          } else if (t.stat && RANK_TITLE_STATS.has(t.stat)) {
+            if (!allowRankTitles) continue;
+            if ((settledRankStats[t.stat] || 0) >= t.target) {
               profile.ownedTitles.push(t.id);
               newly.push(t);
             }
@@ -1429,7 +1447,9 @@
       function resize() {
         width = window.innerWidth; height = window.innerHeight;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        viewScale = Math.max(0.74, Math.min(1, Math.min(width / 680, height / 680)));
+        const baseScale = Math.max(0.74, Math.min(1, Math.min(width / 680, height / 680)));
+        // On wide PC monitors, scale smoothly so the arena fills the full viewport width with zero empty side bars
+        viewScale = width >= 1200 ? Math.min(1.4, Math.max(baseScale, width / WORLD_W)) : baseScale;
         canvas.width = Math.floor(width * dpr); canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
@@ -1920,12 +1940,8 @@
             profile.stats.shieldBlocks += ev.shieldBlocks || 0;
             profile.stats.speedPicked += ev.speedPicked || 0;
             profile.stats.nearMisses += ev.nearMisses || 0;
-            if (ev.dailyRank >= 1 && ev.dailyRank <= 10) profile.stats.dailyTop10 += 1;
-            if (ev.dailyRank >= 1 && ev.dailyRank <= 3) profile.stats.dailyTop3 += 1;
-            // (now computed strictly at KST day/week close by server)
-            if (ev.weeklyRank >= 1 && ev.weeklyRank <= 3) profile.stats.weeklyTop3 += 1;
-            // (now computed strictly at KST day/week close by server)
-            const newlyUnlocked = checkTitleUnlocks();
+            // Ranking-based titles are NEVER awarded in real time — only from closed KST period results
+            const newlyUnlocked = checkTitleUnlocks(false);
             saveProfile();
 
             document.getElementById('stat-time').textContent = formatTime(ev.time);
@@ -2149,6 +2165,8 @@
         profile.stats.dailyTop10 = settledRankStats.dailyTop10;
         profile.stats.weeklyTop1 = settledRankStats.weeklyTop1;
         profile.stats.weeklyTop3 = settledRankStats.weeklyTop3;
+        const settledUnlocks = checkTitleUnlocks(true);
+        if (settledUnlocks.length > 0) saveProfile();
         saveProfile();
         const pel = document.getElementById('overlay-profile');
         if (pel && !pel.classList.contains('hidden')) renderProfile();
@@ -2767,17 +2785,35 @@
         for (let i = scorches.length - 1; i >= 0; i--) { scorches[i].life -= dt; if (scorches[i].life <= 0) scorches.splice(i, 1); }
         for (let i = trailFx.length - 1; i >= 0; i--) { const tf = trailFx[i]; tf.life -= dt; if (tf.vx) tf.x += tf.vx * dt; if (tf.vy) tf.y += tf.vy * dt; if (tf.life <= 0) trailFx.splice(i, 1); }
 
+        const halfViewW = (width / viewScale) * 0.5;
+        const halfViewH = (height / viewScale) * 0.5;
+        const clampCam = () => {
+          camera.x = (halfViewW * 2 >= WORLD_W) ? WORLD_W / 2 : Math.max(halfViewW, Math.min(WORLD_W - halfViewW, camera.x));
+          camera.y = (halfViewH * 2 >= WORLD_H) ? WORLD_H / 2 : Math.max(halfViewH, Math.min(WORLD_H - halfViewH, camera.y));
+        };
         if (inGame && predLocal.ready) {
           camera.x += (predLocal.x - camera.x) * (1 - Math.exp(-10 * dt));
           camera.y += (predLocal.y - camera.y) * (1 - Math.exp(-10 * dt));
         }
+        clampCam();
 
-        ctx.save(); ctx.clearRect(0, 0, width, height);
+        const mapTheme = getCurrentMapTheme();
+        ctx.save();
+        // Theme-matched full-viewport vignette backdrop so no raw black void ever shows outside world bounds
+        const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.5, Math.min(width, height) * 0.15, width * 0.5, height * 0.5, Math.max(width, height) * 0.75);
+        if (mapTheme === 'rainy') {
+          bgGrad.addColorStop(0, '#0f172a');
+          bgGrad.addColorStop(1, '#04070d');
+        } else {
+          bgGrad.addColorStop(0, '#1f1914');
+          bgGrad.addColorStop(1, '#090705');
+        }
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
         if (shakeTime > 0) ctx.translate((Math.random() * 2 - 1) * shakeMag, (Math.random() * 2 - 1) * shakeMag);
         ctx.save(); ctx.translate(width / 2, height / 2); ctx.scale(viewScale, viewScale); ctx.translate(-camera.x, -camera.y);
 
         // Channel-specific high-craft cached arena map
-        const mapTheme = getCurrentMapTheme();
         if (!mapCache[mapTheme]) mapCache[mapTheme] = buildMapCanvas(mapTheme);
         ctx.drawImage(mapCache[mapTheme], 0, 0);
         if (latestState && latestState.empSlow) {
@@ -3848,9 +3884,11 @@
         const timer = document.getElementById('revive-timer');
         const desc = document.getElementById('revive-desc');
         const btn = document.getElementById('btn-watch-revive');
+        const scrapBtn = document.getElementById('btn-buy-revive-scrap');
         const msg = document.getElementById('revive-msg');
         if (!box) return;
 
+        const PASS_SCRAP_COST = 300;
         const remMs = reviveState.expiresLocalMs - Date.now();
         const isActive = reviveState.active && remMs > 0;
         box.classList.toggle('inactive', !isActive);
@@ -3863,22 +3901,35 @@
             ? (isEnLang() ? `Auto-respawn while active (${reviveState.usesLeft} left)` : `남은 시간 동안 자동 부활 (잔여 ${reviveState.usesLeft}회)`)
             : (isEnLang() ? '1 safe auto-respawn per match while active.' : '남은 시간 동안 매 판 1회 안전 위치로 자동 리스폰됩니다.');
           btn.style.display = 'none';
+          if (scrapBtn) scrapBtn.style.display = 'none';
         } else {
           reviveState.active = false;
           title.textContent = isEnLang() ? '5-Min Respawn Pass' : '5분 부활권';
           badge.style.display = 'none';
           timer.style.display = 'none';
-          desc.textContent = isEnLang() ? 'Watch an ad for 1 auto-respawn/match for 5m.' : '광고를 시청하고 5분 동안 매 판 1회 자동 리스폰하세요.';
-          btn.style.display = 'flex';
-          if (reviveState.adMode === 'disabled' || reviveState.adMode === 'unavailable') {
-            btn.disabled = true;
-            btn.innerHTML = `<span>⏳</span><span>${isEnLang() ? 'Ad Unavailable' : '광고 준비 중'}</span>`;
+          const adOff = (reviveState.adMode === 'disabled' || reviveState.adMode === 'unavailable');
+          desc.textContent = adOff
+            ? (isEnLang() ? 'Get 1 safe auto-respawn/match for 5m using Scrap.' : '스크랩으로 5분 동안 매 판 1회 자동 리스폰하세요.')
+            : (isEnLang() ? 'Ad or 300 Scrap for 1 auto-respawn/match (5m).' : '광고 시청 또는 스크랩 300으로 5분 부활권을 획득하세요.');
+          if (adOff) {
+            btn.style.display = 'none';
           } else if (reviveState.busy) {
+            btn.style.display = 'flex';
             btn.disabled = true;
             btn.innerHTML = `<span>⏳</span><span>${isEnLang() ? 'Loading Ad...' : '광고 로딩 중...'}</span>`;
           } else {
+            btn.style.display = 'flex';
             btn.disabled = false;
-            btn.innerHTML = `<span>▶</span><span>${isEnLang() ? (reviveState.adMode === 'mock' ? 'Watch Ad for Pass (Test)' : 'Watch Ad for Pass') : (reviveState.adMode === 'mock' ? '광고 보고 부활권 받기 (테스트)' : '광고 보고 부활권 받기')}</span>`;
+            btn.innerHTML = `<span>▶</span><span>${isEnLang() ? (reviveState.adMode === 'mock' ? 'Watch Ad (Test)' : 'Watch Ad') : (reviveState.adMode === 'mock' ? '광고 시청 (테스트)' : '광고 보고 받기')}</span>`;
+          }
+          if (scrapBtn) {
+            scrapBtn.style.display = 'flex';
+            scrapBtn.classList.toggle('full', adOff);
+            const canBuy = (profile.scrap || 0) >= PASS_SCRAP_COST && !reviveState.busy;
+            scrapBtn.disabled = !canBuy;
+            scrapBtn.innerHTML = adOff
+              ? `<span>⚙ ${PASS_SCRAP_COST}</span><span>${isEnLang() ? 'Buy Pass (5m)' : '부활권 구매 (5분)'}</span>`
+              : `<span>⚙ ${PASS_SCRAP_COST}</span>`;
           }
         }
         msg.textContent = reviveState.message || '';
@@ -3948,6 +3999,13 @@
 
       socket.on('revivePass:status', (st) => applyPassStatus(st));
       socket.on('revivePass:granted', (st) => {
+        if (st && st.isScrap) {
+          const cost = Number(st.scrapCost) || 300;
+          profile.scrap = Math.max(0, (profile.scrap || 0) - cost);
+          saveProfile();
+          if (typeof updateHomeBars === 'function') updateHomeBars();
+          reviveState.message = isEnLang() ? '5-Min Pass activated! (-300 Scrap)' : '5분 부활권 구매 완료! (-300 스크랩)';
+        }
         reviveState.busy = false;
         reviveState.message = isEnLang() ? (st && st.isTest ? '5-Min Pass activated (Test Mode).' : '5-Min Respawn Pass activated!') : (st && st.isTest ? '테스트 모드로 5분 부활권이 활성화되었습니다.' : '5분 부활권이 활성화되었습니다!');
         applyPassStatus(st);
@@ -3975,6 +4033,47 @@
         socket.emit('revivePass:claimAd', { clientId: ensureClientId(), nonce: payload.nonce, completed: true });
       });
 
+      const btnBuyReviveScrap = document.getElementById('btn-buy-revive-scrap');
+      if (btnBuyReviveScrap) {
+        btnBuyReviveScrap.addEventListener('click', () => {
+          if (reviveState.busy || (profile.scrap || 0) < 300) return;
+          if (!socket || !socket.connected) {
+            reviveState.message = isEnLang() ? 'Connecting to server...' : '서버에 연결 중입니다...';
+            renderReviveUI();
+            return;
+          }
+          reviveState.busy = true;
+          renderReviveUI();
+          socket.emit('revivePass:buyWithScrap', { clientId: ensureClientId() });
+        });
+      }
+      // Render Free tier cold-start banner (shows only if disconnected > 2.5s)
+      (function initWakeBanner() {
+        const wb = document.getElementById('server-wake-banner');
+        if (!wb) return;
+        let wakeTimer = null;
+        const setWakeText = () => {
+          wb.textContent = isEnLang()
+            ? '⏳ Waking up game server... (up to ~50s on first load)'
+            : '⏳ 서버를 깨우는 중입니다... (첫 접속 시 최대 약 50초 소요)';
+        };
+        const scheduleWake = () => {
+          if (wakeTimer) return;
+          wakeTimer = setTimeout(() => {
+            if (!socket || !socket.connected) {
+              setWakeText();
+              wb.classList.remove('hidden');
+            }
+          }, 2500);
+        };
+        const hideWake = () => {
+          if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
+          wb.classList.add('hidden');
+        };
+        if (socket && socket.connected) hideWake(); else scheduleWake();
+        socket.on('connect', hideWake);
+        socket.on('disconnect', scheduleWake);
+      })();
       const btnWatchRevive = document.getElementById('btn-watch-revive');
       if (btnWatchRevive) {
         btnWatchRevive.addEventListener('click', () => {

@@ -557,6 +557,7 @@ function spawnDroneInChannel(ch, typeOverride = null) {
 
 // --- 5-Minute Auto-Revive Pass & Rewarded Ad Config ---
 const PASS_DURATION_MS = 5 * 60 * 1000;
+const PASS_SCRAP_COST = 300;
 const PASS_MAX_USES = null; // null = unlimited uses within 5m (e.g., set to 3 to cap)
 const AD_MODE = String(process.env.AD_MODE || 'mock').toLowerCase(); // 'mock' | 'disabled' | 'crazygames'
 const AD_COOLDOWN_MS = 30 * 1000;
@@ -1215,6 +1216,25 @@ io.on('connection', (socket) => {
     ch.chatLog.push(msg);
     if (ch.chatLog.length > 25) ch.chatLog.shift();
     io.to(ch.id).emit('chat', msg);
+  });
+
+  socket.on('revivePass:buyWithScrap', (payload = {}) => {
+    const safeId = sanitizeClientId(payload.clientId);
+    if (!safeId) {
+      socket.emit('revivePass:adError', { message: '사용자 식별자를 확인할 수 없습니다.' });
+      return;
+    }
+    const rec = getOrCreatePassRecord(safeId);
+    const now = Date.now();
+    if (rec.expiresAt > now) {
+      socket.emit('revivePass:status', getPassStatus(safeId));
+      return;
+    }
+    rec.expiresAt = now + PASS_DURATION_MS;
+    rec.usesLeft = PASS_MAX_USES;
+    const status = getPassStatus(safeId);
+    socket.emit('revivePass:status', status);
+    socket.emit('revivePass:granted', { ...status, isScrap: true, scrapCost: PASS_SCRAP_COST });
   });
 
   socket.on('revivePass:sync', (payload = {}) => {
