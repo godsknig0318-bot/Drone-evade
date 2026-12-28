@@ -1103,17 +1103,60 @@
       #overlay-title .lang-toggle { padding: 3px 8px !important; font-size: 10px !important; }
       .lobby-icon-btn { width: 28px !important; height: 28px !important; font-size: 13px !important; }
       .lobby-ping-chip { padding: 3px 6px !important; font-size: 9.5px !important; }
-      /* In-game mobile landscape dash button stays inside safe viewport */
-      #bottom-controls {
-        padding-left: calc(10px + env(safe-area-inset-left));
-        padding-right: calc(10px + env(safe-area-inset-right));
-        padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      /* GameOver ("격추되었습니다") modal compact fit in mobile landscape (320px~559px tall) */
+      #overlay-gameover {
+        padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)) !important;
+        align-items: center;
       }
-      #dash-btn {
-        width: clamp(64px, 18vmin, 86px) !important;
-        height: clamp(64px, 18vmin, 86px) !important;
-        font-size: 12px !important;
+      #overlay-gameover .card {
+        width: min(520px, 94vw) !important;
+        max-height: calc(100dvh - 16px) !important;
+        max-height: calc(100vh - 16px);
+        padding: 12px 16px 12px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
       }
+      #overlay-gameover .card h1 {
+        font-size: 18px !important;
+        margin: 0 0 6px !important;
+      }
+      #overlay-gameover .retry-goal {
+        margin: 0 0 5px !important;
+        padding: 3px 9px !important;
+        font-size: 11px !important;
+      }
+      #overlay-gameover .over-reward {
+        margin: 4px 0 8px !important;
+        padding: 6px 10px !important;
+        font-size: 11px !important;
+      }
+      #overlay-gameover .stats-grid {
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 6px !important;
+        margin: 6px 0 10px !important;
+      }
+      #overlay-gameover .stat-box {
+        padding: 6px 4px !important;
+      }
+      #overlay-gameover .stat-box .label {
+        font-size: 9.5px !important;
+        margin-bottom: 2px !important;
+      }
+      #overlay-gameover .stat-box .val {
+        font-size: 15px !important;
+      }
+      #overlay-gameover .primary-btn,
+      #overlay-gameover .secondary-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: calc(50% - 4px) !important;
+        margin: 0 !important;
+        padding: 9px 8px !important;
+        font-size: 12.5px !important;
+        vertical-align: middle;
+      }
+      #overlay-gameover #btn-restart { margin-right: 6px !important; }
     }
   </style>
 </head>
