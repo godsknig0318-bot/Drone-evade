@@ -1228,6 +1228,11 @@
   <script>
     (() => {
       const WORLD_W = 1920, WORLD_H = 1280;
+      const HIDE_FULLSCREEN_BTN = false || /[?&]hideFullscreen=1/i.test(window.location.search);
+      const SHOW_BOT_TAG = true;
+      let soloMode = false;
+      let soloLoopId = null;
+      let soloState = null;
       const canvas = document.getElementById('game-canvas');
       let ctx = canvas.getContext('2d');
       let width = window.innerWidth, height = window.innerHeight, viewScale = 1;
@@ -1789,7 +1794,7 @@
         let rows = [];
         if (rankTab === 'live') {
           rows = [...latestState.players].sort((a, b) => b.score - a.score).slice(0, 7)
-            .map(p => ({ name: p.name, score: p.score, isMe: p.id === myId, alive: p.alive }));
+            .map(p => ({ name: p.name, score: p.score, isMe: p.id === myId, alive: p.alive, isBot: !!p.isBot }));
           document.getElementById('rank-sub').textContent = isEnLang() ? `Live Channel · x${latestState.scoreMult.toFixed(1)}` : `실시간 채널 · 배율 x${latestState.scoreMult.toFixed(1)}`;
         } else {
           rows = (rankings[rankTab] || []).slice(0, 7).map(e => ({ name: e.name, score: e.score, isMe: false, alive: true }));
@@ -1799,7 +1804,8 @@
         rows.forEach((r, idx) => {
           const div = document.createElement('div');
           div.className = 'rank-row' + (r.isMe ? ' me' : '') + (!r.alive ? ' dead' : '');
-          div.innerHTML = `<span class="rank-pos ${idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : ''}">${idx + 1}</span><span class="rank-name">${r.isMe ? (isEnLang() ? 'ME · ' : '나 · ') : ''}${String(r.name).replace(/</g, '&lt;')}</span><span class="rank-score">${Math.floor(r.score).toLocaleString()}</span>`;
+          const botBadge = (r.isBot && SHOW_BOT_TAG) ? `<span style="font-size:8.5px;font-weight:800;color:#67e8f9;background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.35);border-radius:3px;padding:0 3px;margin-right:3px;">AI</span>` : '';
+          div.innerHTML = `<span class="rank-pos ${idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : ''}">${idx + 1}</span><span class="rank-name">${r.isMe ? (isEnLang() ? 'ME · ' : '나 · ') : ''}${botBadge}${String(r.name).replace(/</g, '&lt;')}</span><span class="rank-score">${Math.floor(r.score).toLocaleString()}</span>`;
           el.appendChild(div);
         });
       }
@@ -2162,6 +2168,12 @@
       function sendInputNow(force = false) {
         if (!inGame) return;
         const v = getCurrentInput();
+        if (soloMode && soloState) {
+          soloState.inputX = v.x;
+          soloState.inputY = v.y;
+          lastSentX = v.x; lastSentY = v.y;
+          return;
+        }
         if (force || Math.abs(v.x - lastSentX) > 0.05 || Math.abs(v.y - lastSentY) > 0.05) {
           lastSentX = v.x; lastSentY = v.y;
           socket.emit('input', v);
@@ -2209,7 +2221,11 @@
           predLocal.dashAngle = predLocal.angle;
         }
         sendInputNow(true);
-        socket.emit('dash', { x: inp.x, y: inp.y, angle: predLocal.dashAngle });
+        if (soloMode && soloState) {
+          triggerSoloDash(predLocal.dashAngle);
+        } else {
+          socket.emit('dash', { x: inp.x, y: inp.y, angle: predLocal.dashAngle });
+        }
       }
       document.getElementById('dash-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); triggerDash(); });
 
@@ -2238,8 +2254,369 @@
         try { localStorage.setItem('drone_mode', activeMode); } catch {}
         syncRegionButtons();
       }));
+
+      // --- Zero-Wait Hybrid Mode: Local SOLO Simulation (3 AI Bots, zero server wait) ---
+      const SOLO_BOT_NAMES_KO = ['고스트', '매버릭', '바이퍼', '팰컨', '쉐도우', '노바', '제퍼', '스톰', '레이븐', '에이스'];
+      const SOLO_BOT_NAMES_EN = ['Ghost', 'Maverick', 'Viper', 'Falcon', 'Shadow', 'Nova', 'Zephyr', 'Storm', 'Raven', 'Ace'];
+      const SOLO_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#f472b6'];
+
+      function stopSoloMode() {
+        soloMode = false;
+        if (soloLoopId) { clearInterval(soloLoopId); soloLoopId = null; }
+        soloState = null;
+      }
+
+      function triggerSoloDash(angle) {
+        if (!soloState) return;
+        const me = soloState.players.find(p => p.id === 'solo_me');
+        if (!me || !me.alive || me.dashCooldown > 0) return;
+        me.angle = angle;
+        me.dashTime = 0.17;
+        me.dashCooldown = 1.15;
+        predLocal.dashTime = 0.17;
+        beep(660, 260, 0.11, 'sine', 0.06);
+      }
+
+      function soloSafeSpawn(drones) {
+        let bx = WORLD_W / 2, by = WORLD_H / 2, bd = -1;
+        for (let i = 0; i < 16; i++) {
+          const cx = 180 + Math.random() * (WORLD_W - 360);
+          const cy = 180 + Math.random() * (WORLD_H - 360);
+          let md = Infinity;
+          for (const d of drones) { const dd = Math.hypot(d.x - cx, d.y - cy); if (dd < md) md = dd; }
+          if (drones.length === 0) md = 9999;
+          if (md > bd) { bd = md; bx = cx; by = cy; }
+        }
+        return { x: bx, y: by };
+      }
+
+      function soloSpawnDrone(st, typeOverride) {
+        const alive = st.players.filter(p => p.alive);
+        if (!alive.length) return;
+        const target = alive[Math.floor(Math.random() * alive.length)];
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 420 + Math.random() * 190;
+        const x = Math.max(30, Math.min(WORLD_W - 30, target.x + Math.cos(ang) * dist));
+        const y = Math.max(30, Math.min(WORLD_H - 30, target.y + Math.sin(ang) * dist));
+        const r = Math.random();
+        const type = typeOverride || (r < 0.2 ? 'heavy' : (r < 0.5 ? 'fast' : 'std'));
+        st.drones.push({
+          id: `sd_${st.nextDroneId++}`,
+          type,
+          x, y,
+          vx: 0, vy: 0,
+          angle: Math.atan2(target.y - y, target.x - x),
+          radius: type === 'heavy' ? 17 : (type === 'fast' ? 11 : 13),
+          speed: (type === 'fast' ? 215 : (type === 'heavy' ? 132 : 168)) * (st.isHard ? 1.16 : 1.0) * (1 + Math.min(0.45, st.wave * 0.045)),
+          armed: false,
+          fuse: 0,
+          fuseTime: type === 'fast' ? 0.55 : (type === 'heavy' ? 0.9 : 0.7),
+          blastRadius: type === 'heavy' ? 135 : (type === 'fast' ? 88 : 108),
+          dead: false
+        });
+      }
+
+      function spawnExplosion(x, y, r, type) {
+        const dur = type === 'heavy' ? 0.56 : (type === 'fast' ? 0.34 : 0.44);
+        explosions.push({
+          x, y, r,
+          type: type || 'std',
+          chain: false,
+          seed: Math.random() * Math.PI * 2,
+          cracks: [],
+          life: dur,
+          maxLife: dur
+        });
+        if (explosions.length > 10) explosions.shift();
+        beep(type === 'heavy' ? 110 : 165, 45, 0.22, 'sawtooth', 0.05);
+      }
+
+      function finishSoloRun(me) {
+        if (!inGame) return;
+        inGame = false;
+        stopSoloMode();
+        beep(250, 65, 0.5, 'sawtooth', 0.12);
+        const timeVal = me.elapsed || 0;
+        const scoreVal = Math.floor(me.score || 0);
+        document.getElementById('stat-time').textContent = formatTime(timeVal);
+        document.getElementById('stat-score').textContent = scoreVal.toLocaleString();
+        document.getElementById('stat-kills').textContent = String(me.kills || 0);
+        document.getElementById('stat-wave').textContent = String(me.wave || 1);
+        const rewardEl = document.getElementById('over-reward');
+        if (rewardEl) {
+          rewardEl.style.display = 'block';
+          rewardEl.style.color = '#bae6fd';
+          rewardEl.textContent = isEnLang()
+            ? 'Offline practice record — connects to rank when online'
+            : '오프라인 연습 기록 — 서버 연결 시 랭킹 반영';
+        }
+        const goalEl = document.getElementById('retry-goal');
+        if (goalEl) goalEl.style.display = 'none';
+        const restartBtn = document.getElementById('btn-restart');
+        if (restartBtn) {
+          restartBtn.textContent = (socket && socket.connected)
+            ? (isEnLang() ? 'Join Multiplayer' : '같은 채널 재합류 (멀티)')
+            : (isEnLang() ? 'Play Again (SOLO)' : '다시 연습하기 (SOLO)');
+        }
+        document.getElementById('overlay-gameover').classList.remove('hidden');
+      }
+
+      function startSoloGame() {
+        stopSoloMode();
+        soloMode = true;
+        myId = 'solo_me';
+        const isHard = activeMode === 'hard';
+        const name = (nickInput.value || '').trim() || (isEnLang() ? 'Agent' : '조종사');
+        try { localStorage.setItem('drone_nick', name); } catch {}
+        const used = new Set([name]);
+        const bPool = isEnLang() ? SOLO_BOT_NAMES_EN : SOLO_BOT_NAMES_KO;
+        const sIds = SKINS.map(s => s.id);
+        const tIds = TRAILS.map(t => t.id);
+
+        const me = {
+          id: 'solo_me', name, isBot: false,
+          color: '#38bdf8', skin: profile.skin, trail: profile.trail, title: profile.title,
+          x: WORLD_W / 2, y: WORLD_H / 2, vx: 0, vy: 0, angle: -Math.PI / 2,
+          alive: true, invulnTime: 2.2, shield: 0, speedBoostTimer: 0,
+          dashTime: 0, dashCooldown: 0, score: 0, combo: 1, comboTimer: 0, wave: 1, kills: 0, elapsed: 0
+        };
+        const players = [me];
+        for (let i = 0; i < 3; i++) {
+          let bn = bPool[Math.floor(Math.random() * bPool.length)];
+          if (used.has(bn)) bn = `${bn}${i + 1}`;
+          used.add(bn);
+          const sp = soloSafeSpawn(players);
+          players.push({
+            id: `solo_bot_${i}`, name: bn, isBot: true,
+            color: SOLO_COLORS[(i + 1) % SOLO_COLORS.length],
+            skin: sIds[Math.floor(Math.random() * sIds.length)],
+            trail: tIds[Math.floor(Math.random() * tIds.length)],
+            title: 'rookie',
+            x: sp.x, y: sp.y, vx: 0, vy: 0, ix: 0, iy: 0, angle: Math.random() * Math.PI * 2,
+            alive: true, invulnTime: 2.0, respawnTimer: 0, shield: 0, speedBoostTimer: 0,
+            dashTime: 0, dashCooldown: 0, score: 0, combo: 1, comboTimer: 0, wave: 1, kills: 0, elapsed: 0,
+            botThink: 0.08 + Math.random() * 0.14, botErr: 0, botWander: Math.random() * Math.PI * 2
+          });
+        }
+
+        const st = {
+          ch: `${activeRegion}-${activeMode}`,
+          name: isEnLang() ? 'SOLO PRACTICE' : 'SOLO 연습장',
+          cap: 4,
+          scoreMult: isHard ? 1.5 : 1.0,
+          isHard,
+          empSlowTimer: 0,
+          wave: 1,
+          inputX: 0, inputY: 0,
+          players, drones: [], items: [], events: [],
+          spawnTimer: 1.0, nextDroneId: 1
+        };
+        for (let i = 0; i < 4; i++) soloSpawnDrone(st, i === 3 ? 'fast' : 'std');
+        soloState = st;
+
+        document.getElementById('overlay-title').classList.add('hidden');
+        document.getElementById('overlay-gameover').classList.add('hidden');
+        document.getElementById('rank-widget').style.display = 'flex';
+        document.getElementById('chat-widget').style.display = 'none';
+        predLocal.x = me.x; predLocal.y = me.y; predLocal.vx = 0; predLocal.vy = 0; predLocal.angle = me.angle; predLocal.ready = true;
+        inGame = true;
+        updateLobbyNetStatus();
+
+        const dt = 0.04; // 25Hz
+        soloLoopId = setInterval(() => {
+          if (!soloMode || !soloState || !inGame) return;
+          const s = soloState;
+          for (const p of s.players) {
+            if (!p.alive && p.isBot) {
+              p.respawnTimer -= dt;
+              if (p.respawnTimer <= 0) {
+                const sp = soloSafeSpawn(s.drones);
+                p.x = sp.x; p.y = sp.y; p.vx = 0; p.vy = 0; p.alive = true;
+                p.invulnTime = 2.0; p.score = 0; p.elapsed = 0; p.wave = 1; p.kills = 0; p.combo = 1;
+              }
+              continue;
+            }
+            if (!p.alive) continue;
+            p.elapsed += dt;
+            p.wave = 1 + Math.floor(p.elapsed / 11);
+            p.score += dt * 18 * p.combo * s.scoreMult;
+            if (p.combo > 1) { p.comboTimer -= dt; if (p.comboTimer <= 0) p.combo = 1; }
+            if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+            if (p.invulnTime > 0) p.invulnTime = Math.max(0, p.invulnTime - dt);
+
+            let ix = 0, iy = 0;
+            if (p.isBot) {
+              p.botThink -= dt;
+              if (p.botThink <= 0) {
+                p.botThink = 0.18 + Math.random() * 0.18;
+                p.botErr = (Math.random() - 0.5) * 0.58;
+                let fx = 0, fy = 0, nd = Infinity;
+                for (const d of s.drones) {
+                  const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy) || 1;
+                  if (dist < nd) nd = dist;
+                  const tr = d.armed ? 290 : 230;
+                  if (dist < tr) { const w = (1 - dist / tr) * (d.armed ? 2.4 : 1.3); fx += (dx / dist) * w; fy += (dy / dist) * w; }
+                }
+                const meP = s.players[0];
+                if (meP && meP.alive) {
+                  const dx = p.x - meP.x, dy = p.y - meP.y, dist = Math.hypot(dx, dy) || 1;
+                  if (dist < 140) { const w = (1 - dist / 140) * 0.9; fx += (dx / dist) * w; fy += (dy / dist) * w; }
+                }
+                if (p.x < 150) fx += 1; if (p.x > WORLD_W - 150) fx -= 1;
+                if (p.y < 150) fy += 1; if (p.y > WORLD_H - 150) fy -= 1;
+                if (Math.hypot(fx, fy) < 0.12) { p.botWander += (Math.random() - 0.5) * 1.1; fx = Math.cos(p.botWander); fy = Math.sin(p.botWander); }
+                const ma = Math.atan2(fy, fx) + p.botErr;
+                p.ix = Math.cos(ma); p.iy = Math.sin(ma);
+                if (nd < 115 && p.dashCooldown <= 0 && Math.random() < 0.34) {
+                  p.angle = ma; p.dashTime = 0.18; p.dashCooldown = 1.65 + Math.random() * 0.45;
+                }
+              }
+              ix = p.ix || 0; iy = p.iy || 0;
+            } else {
+              ix = s.inputX || 0; iy = s.inputY || 0;
+            }
+
+            const mag = Math.hypot(ix, iy);
+            if (mag > 1) { ix /= mag; iy /= mag; }
+            if (p.dashTime > 0) {
+              p.dashTime -= dt;
+              p.vx = Math.cos(p.angle) * 760;
+              p.vy = Math.sin(p.angle) * 760;
+            } else {
+              const sm = 1 - Math.exp(-16 * dt);
+              p.vx += (ix * 295 - p.vx) * sm;
+              p.vy += (iy * 295 - p.vy) * sm;
+              if (mag > 0.08) p.angle = Math.atan2(iy, ix);
+            }
+            p.x = Math.max(24, Math.min(WORLD_W - 24, p.x + p.vx * dt));
+            p.y = Math.max(24, Math.min(WORLD_H - 24, p.y + p.vy * dt));
+            if (!p.isBot) {
+              predLocal.x += (p.x - predLocal.x) * 0.28;
+              predLocal.y += (p.y - predLocal.y) * 0.28;
+              predLocal.vx = p.vx; predLocal.vy = p.vy; predLocal.angle = p.angle;
+            }
+          }
+
+          s.wave = Math.max(...s.players.filter(p => p.alive).map(p => p.wave), 1);
+          s.spawnTimer -= dt;
+          const cap = Math.min(18, 5 + s.wave * 2 + (s.isHard ? 2 : 0));
+          if (s.spawnTimer <= 0 && s.drones.length < cap) {
+            soloSpawnDrone(s);
+            s.spawnTimer = Math.max(0.55, 1.85 - s.wave * 0.12);
+          }
+
+          const alive = s.players.filter(p => p.alive);
+          const boomList = [];
+          for (const d of s.drones) {
+            if (d.dead) continue;
+            let tgt = null, td = Infinity;
+            for (const p of alive) { const dd = Math.hypot(p.x - d.x, p.y - d.y); if (dd < td) { td = dd; tgt = p; } }
+            if (tgt) {
+              const da = Math.atan2(tgt.y - d.y, tgt.x - d.x);
+              d.angle = da;
+              const spd = d.armed ? d.speed * 0.35 : d.speed;
+              d.x += Math.cos(da) * spd * dt;
+              d.y += Math.sin(da) * spd * dt;
+              if (!d.armed && td < (d.blastRadius * 0.52)) { d.armed = true; d.fuse = d.fuseTime; }
+            }
+            if (d.armed) {
+              d.fuse -= dt;
+              if (d.fuse <= 0) { d.dead = true; boomList.push(d); }
+            }
+          }
+
+          // Drone-to-drone collision triggers quick blasts (lure kills!)
+          for (let i = 0; i < s.drones.length; i++) {
+            const a = s.drones[i]; if (a.dead) continue;
+            for (let j = i + 1; j < s.drones.length; j++) {
+              const b = s.drones[j]; if (b.dead) continue;
+              if (Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius) {
+                a.dead = true; b.dead = true; boomList.push(a, b);
+                for (const p of alive) {
+                  if (Math.hypot(p.x - a.x, p.y - a.y) < 320) {
+                    p.kills += 1; p.combo = Math.min(8, p.combo + 1); p.comboTimer = 4.2;
+                    p.score += 120 * p.combo * s.scoreMult;
+                  }
+                }
+              }
+            }
+          }
+
+          for (const ex of boomList) {
+            spawnExplosion(ex.x, ex.y, ex.blastRadius, ex.type);
+            for (const p of alive) {
+              if (!p.alive || p.invulnTime > 0 || p.dashTime > 0) continue;
+              if (Math.hypot(p.x - ex.x, p.y - ex.y) < ex.blastRadius * 0.68) {
+                if (p.isBot) { p.alive = false; p.respawnTimer = 2.6 + Math.random() * 1.4; }
+                else { finishSoloRun(p); return; }
+              }
+            }
+          }
+          s.drones = s.drones.filter(d => !d.dead);
+
+          latestState = {
+            ch: s.ch, name: s.name, cap: s.cap, scoreMult: s.scoreMult,
+            empSlow: false, empSlowTime: 0,
+            players: s.players.map(p => ({
+              id: p.id, name: p.name, isBot: p.isBot, color: p.color, skin: p.skin, trail: p.trail, title: p.title,
+              x: Math.round(p.x), y: Math.round(p.y), angle: Number(p.angle.toFixed(2)),
+              alive: p.alive, invuln: p.invulnTime > 0, shield: 0, reviveReady: false, speedBoost: 0,
+              dash: p.dashTime > 0, dashCd: Number(p.dashCooldown.toFixed(2)),
+              score: Math.floor(p.score), combo: p.combo, comboTime: Number(Math.max(0, p.comboTimer).toFixed(2)),
+              wave: p.wave, kills: p.kills, elapsed: Number(p.elapsed.toFixed(1))
+            })),
+            drones: s.drones.map(d => ({
+              id: d.id, type: d.type, x: Math.round(d.x), y: Math.round(d.y), angle: Number(d.angle.toFixed(2)),
+              radius: d.radius, armed: d.armed, fuse: Number(Math.max(0, d.fuse).toFixed(2)), fuseTime: d.fuseTime, blastRadius: d.blastRadius
+            })),
+            items: [], events: []
+          };
+          for (const p of latestState.players) {
+            let v = playerVisuals.get(p.id);
+            if (!v || Math.hypot(v.x - p.x, v.y - p.y) > 220) playerVisuals.set(p.id, { x: p.x, y: p.y, tx: p.x, ty: p.y, angle: p.angle, ta: p.angle });
+            else { v.tx = p.x; v.ty = p.y; v.ta = p.angle; }
+          }
+          for (const d of latestState.drones) {
+            let v = droneVisuals.get(d.id);
+            if (!v || Math.hypot(v.x - d.x, v.y - d.y) > 200) droneVisuals.set(d.id, { x: d.x, y: d.y, tx: d.x, ty: d.y, angle: d.angle, ta: d.angle, age: 0 });
+            else { v.tx = d.x; v.ty = d.y; v.ta = d.angle; }
+          }
+          const meSnap = latestState.players[0];
+          if (meSnap) {
+            document.getElementById('hud-time').textContent = formatTime(meSnap.elapsed);
+            document.getElementById('hud-score').textContent = Math.floor(meSnap.score).toLocaleString();
+            document.getElementById('hud-combo').textContent = `x${meSnap.combo}`;
+            document.getElementById('hud-wave').textContent = String(meSnap.wave);
+          }
+          if (typeof renderSideRank === 'function') renderSideRank();
+        }, 40);
+      }
+
+      function updateLobbyNetStatus() {
+        const sub = document.getElementById('play-sub-txt');
+        const online = !!(socket && socket.connected);
+        if (sub) {
+          sub.textContent = online
+            ? (isEnLang() ? 'JOIN & PLAY' : '채널 합류 · 시작')
+            : (isEnLang() ? 'PLAY NOW · SOLO' : '즉시 시작 · SOLO');
+        }
+        const lobVal = document.getElementById('lobby-ping-val');
+        const lobChip = document.getElementById('lobby-ping-chip');
+        const lobDot = document.getElementById('lobby-ping-dot');
+        if (!online && lobVal) {
+          lobVal.textContent = isEnLang() ? 'SOLO · OFFLINE' : 'SOLO · 깨우는 중';
+          if (lobChip) { lobChip.style.color = '#fbbf24'; lobChip.style.borderColor = '#fbbf24'; }
+          if (lobDot) { lobDot.style.background = '#fbbf24'; lobDot.style.boxShadow = '0 0 6px #fbbf24'; }
+        }
+      }
+
       const joinChannel = () => {
         ensureAudio();
+        if (!socket || !socket.connected) {
+          startSoloGame();
+          return;
+        }
+        stopSoloMode();
         const name = (nickInput.value || '').trim() || (isEnLang() ? 'Agent' : '조종사');
         try { localStorage.setItem('drone_nick', name); } catch {}
         let clientId = '';
@@ -2255,7 +2632,9 @@
       document.getElementById('btn-start').addEventListener('click', joinChannel);
       document.getElementById('btn-restart').addEventListener('click', joinChannel);
       document.getElementById('btn-change-channel').addEventListener('click', () => {
-        socket.emit('leave');
+        if (soloMode) stopSoloMode();
+        else if (socket && socket.connected) socket.emit('leave');
+        updateLobbyNetStatus();
         document.getElementById('overlay-gameover').classList.add('hidden');
         document.getElementById('overlay-title').classList.remove('hidden');
         document.getElementById('rank-widget').style.display = 'none';
@@ -2264,7 +2643,7 @@
       document.getElementById('btn-mute').addEventListener('click', () => { ensureAudio(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; });
       const btnFs = document.getElementById('btn-fs');
       const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-      if (!fsSupported && btnFs) btnFs.style.display = 'none';
+      if ((!fsSupported || HIDE_FULLSCREEN_BTN) && btnFs) btnFs.style.display = 'none';
       function syncFsBtn() {
         if (!btnFs) return;
         const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -3506,8 +3885,9 @@
             if (titleObj.glow) { ctx.shadowColor = titleObj.color; ctx.shadowBlur = 7; }
             ctx.fillText(locTitle(titleObj), px, py - 33);
             ctx.shadowBlur = 0;
-            ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)';
-            ctx.fillText(p.name, px, py - 22);
+            const dispName = (p.isBot && SHOW_BOT_TAG) ? `[AI] ${p.name}` : p.name;
+            ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : (p.isBot ? 'rgba(148,210,235,0.9)' : 'rgba(226,232,240,0.85)');
+            ctx.fillText(dispName, px, py - 22);
             ctx.restore();
           }
         }
@@ -3974,7 +4354,7 @@
         if (!force && key === lastDisplayedPingKey) return;
         lastDisplayedPingKey = key;
         const txt = isValid ? `${shown}ms` : '--ms';
-        const lobTxt = isValid ? `${rTag} · ${shown}ms` : `${rTag} · ...`;
+        const lobTxt = isValid ? `${rTag} · ${shown}ms` : (isEnLang() ? 'SOLO · OFFLINE' : 'SOLO · 깨우는 중');
         const color = !isValid ? '#94a3b8'
           : (shown < 80 ? '#34d399' : (shown <= 160 ? '#fbbf24' : '#fb7185'));
         const hudPing = document.getElementById('hud-ping');
@@ -4357,9 +4737,21 @@
           });
         });
 
-        if (socket && socket.connected) hideWake(); else scheduleWake();
-        socket.on('connect', hideWake);
-        socket.on('disconnect', scheduleWake);
+        hideWake();
+        if (typeof updateLobbyNetStatus === 'function') updateLobbyNetStatus();
+        socket.on('connect', () => {
+          hideWake();
+          if (typeof updateLobbyNetStatus === 'function') updateLobbyNetStatus();
+          // If player is on SOLO gameover screen when server connects, upgrade CTA immediately
+          const goEl = document.getElementById('overlay-gameover');
+          const restartBtn = document.getElementById('btn-restart');
+          if (goEl && !goEl.classList.contains('hidden') && !inGame && restartBtn && (restartBtn.textContent.includes('SOLO'))) {
+            restartBtn.textContent = isEnLang() ? 'Join Multiplayer' : '같은 채널 재합류 (멀티)';
+          }
+        });
+        socket.on('disconnect', () => {
+          if (typeof updateLobbyNetStatus === 'function') updateLobbyNetStatus();
+        });
       })();
             const btnWatchRevive = document.getElementById('btn-watch-revive');
       if (btnWatchRevive) {
@@ -4488,7 +4880,7 @@
         setTxt('#lbl-week-top', isKo ? '주간 1위' : 'WEEK #1');
         const logoTag = document.querySelector('.lobby-logo-svg text:last-of-type');
         if (logoTag) logoTag.textContent = isKo ? '자폭드론 피하기' : 'ARCADE SURVIVAL';
-        setTxt('#play-sub-txt', t.btnStart);
+        setTxt('#play-sub-txt', (socket && socket.connected) ? t.btnStart : (isKo ? '즉시 시작 · SOLO' : 'PLAY NOW · SOLO'));
         setTxt('#btn-home-profile', t.btnProfile);
         setTxt('#btn-home-locker', t.btnLocker);
         setTxt('#btn-home-rank', t.btnRank);

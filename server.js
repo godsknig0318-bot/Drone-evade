@@ -134,15 +134,13 @@ function dedupeRankList(entries) {
       if (target.clientId && !byCid.has(target.clientId)) byCid.set(target.clientId, target);
       continue;
     }
-    // 3) Same player name where at least one row lacks clientId (legacy merge)
+    // 3) Same player name merged into a single row (keeps highest score / max wave / max bestTime)
     if (byName.has(nameKey)) {
       const target = byName.get(nameKey);
-      if (!target.clientId || !entry.clientId) {
-        mergeInto(target, entry);
-        if (target.clientId && !byCid.has(target.clientId)) byCid.set(target.clientId, target);
-        byNameScore.set(`${target.name.toLowerCase()}|${target.score}`, target);
-        continue;
-      }
+      mergeInto(target, entry);
+      if (target.clientId && !byCid.has(target.clientId)) byCid.set(target.clientId, target);
+      byNameScore.set(`${target.name.toLowerCase()}|${target.score}`, target);
+      continue;
     }
     out.push(entry);
     if (entry.clientId) byCid.set(entry.clientId, entry);
@@ -462,9 +460,8 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
     const list = rankStore[bucket][key];
     // Match by clientId first so renaming never creates duplicate ranking rows
     const existingByCid = clientId ? list.filter(e => e.clientId === clientId) : [];
-    const existingByName = list.find(e => e.name === safeName);
-    const safeExistingByName = (existingByName && (!clientId || !existingByName.clientId || existingByName.clientId === clientId)) ? existingByName : null;
-    const existing = existingByCid[0] || safeExistingByName;
+    const existingByName = list.find(e => String(e.name || '').toLowerCase() === safeName.toLowerCase());
+    const existing = existingByCid[0] || existingByName;
     if (existing) {
       let rowDirty = false;
       // Clean up any duplicate/old-name rows owned by this clientId
@@ -507,9 +504,8 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
         upsertRankToSupabase(bucket, key, existing.name, existing.score, existing.wave, existing.clientId || clientId, existing.title || safeTitle, existing.bestTime || 0);
       }
     } else {
-      const dupSameNameScore = list.find(e => String(e.name || '').toLowerCase() === safeName.toLowerCase() && Math.floor(e.score || 0) === finalScore);
-      const canInsert = !dupSameNameScore && (!existingByName || !existingByName.clientId || !clientId || existingByName.clientId === clientId);
-      if (canInsert) {
+      const dupSameName = list.find(e => String(e.name || '').toLowerCase() === safeName.toLowerCase());
+      if (!dupSameName) {
         list.push({ name: safeName, score: finalScore, wave, clientId, title: safeTitle, bestTime: finalTime });
         changed = true;
         upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId, safeTitle, finalTime);
@@ -564,10 +560,185 @@ function getOrCreateChannel(rawId) {
 
 Object.keys(CHANNEL_PRESETS).forEach(id => getOrCreateChannel(id));
 
+// --- AI Bot Auto-Fill / Exit (completely isolated from rankings & real counts) ---
+const BOT_MIN_HUMANS = 4;
+const BOT_TARGET_MIN = 4;
+const BOT_TARGET_MAX = 6;
+const BOT_EXIT_HUMANS = 6;
+const BOT_NAMES_KO = ['고스트', '매버릭', '바이퍼', '팰컨', '쉐도우', '노바', '제퍼', '타이탄', '스톰', '레이븐', '코브라', '에이스', '루나', '볼트'];
+const BOT_NAMES_EN = ['Ghost', 'Maverick', 'Viper', 'Falcon', 'Shadow', 'Nova', 'Zephyr', 'Titan', 'Storm', 'Raven', 'Cobra', 'Ace', 'Luna', 'Volt'];
+const BOT_SKINS = ['default','arctic','forest','desert','navy','hazard','cyber','toxic','crimson','obsidian','sakura','cobalt','phantom','aurora','golden'];
+const BOT_TRAILS = ['standard','plasma','ember','frost','neon_pink','acid','void','lightning','prism','emerald','magma','sakura_wind','starlight','gold_dragon','cyber_grid'];
+let nextBotSeq = 1;
+
+function getHumanCount(ch) {
+  let c = 0;
+  for (const p of ch.players.values()) if (!p.isBot) c++;
+  return c;
+}
+
+function getBotList(ch) {
+  const arr = [];
+  for (const p of ch.players.values()) if (p.isBot) arr.push(p);
+  return arr;
+}
+
+function spawnBotInChannel(ch) {
+  const usedNames = new Set([...ch.players.values()].map(p => p.name));
+  const pool = Math.random() < 0.55 ? BOT_NAMES_KO : BOT_NAMES_EN;
+  let name = pool[Math.floor(Math.random() * pool.length)];
+  if (usedNames.has(name)) name = `${name}${Math.floor(10 + Math.random() * 89)}`;
+  const safe = findSafeRespawnPoint(ch);
+  const id = `bot_${nextBotSeq++}`;
+  const bot = {
+    id,
+    name,
+    isBot: true,
+    botRetiring: false,
+    botCreatedAt: Date.now(),
+    botThinkTimer: 0.05 + Math.random() * 0.15,
+    botErrAngle: (Math.random() - 0.5) * 0.55,
+    botWanderAngle: Math.random() * Math.PI * 2,
+    clientId: '',
+    sessionId: '',
+    startedAt: Date.now(),
+    color: PILOT_COLORS[Math.floor(Math.random() * PILOT_COLORS.length)],
+    skin: BOT_SKINS[Math.floor(Math.random() * BOT_SKINS.length)],
+    trail: BOT_TRAILS[Math.floor(Math.random() * BOT_TRAILS.length)],
+    title: 'rookie',
+    x: safe.x,
+    y: safe.y,
+    vx: 0,
+    vy: 0,
+    ix: 0,
+    iy: 0,
+    angle: Math.random() * Math.PI * 2,
+    alive: true,
+    invulnTime: 2.0,
+    shield: 0,
+    hasRevivePass: false,
+    reviveUsed: true,
+    respawnTimer: 0,
+    speedBoostTimer: 0,
+    dashTime: 0,
+    dashCooldown: 0,
+    score: 0,
+    combo: 1,
+    comboTimer: 0,
+    wave: 1,
+    kills: 0,
+    heavyKills: 0,
+    chains3: 0,
+    itemsPicked: 0,
+    empPicked: 0,
+    shieldBlocks: 0,
+    speedPicked: 0,
+    nearMisses: 0,
+    elapsed: 0
+  };
+  ch.players.set(id, bot);
+  return bot;
+}
+
+function manageChannelBots(ch) {
+  const humans = getHumanCount(ch);
+  const bots = getBotList(ch);
+  if (humans === 0) {
+    for (const b of bots) ch.players.delete(b.id);
+    return;
+  }
+  let desiredBots = 0;
+  if (humans >= BOT_EXIT_HUMANS) {
+    desiredBots = 0;
+  } else if (humans < BOT_MIN_HUMANS) {
+    const targetTotal = Math.min(BOT_TARGET_MAX, Math.max(BOT_TARGET_MIN, humans + 3));
+    desiredBots = Math.max(0, targetTotal - humans);
+  } else {
+    // 4 or 5 humans: keep 0~1 bot smoothly until 6+ humans
+    desiredBots = Math.max(0, 5 - humans);
+  }
+
+  // Mark surplus bots as retiring (removed gracefully after death, never pops out while alive)
+  const activeBots = bots.filter(b => !b.botRetiring);
+  if (activeBots.length > desiredBots) {
+    const surplus = activeBots.length - desiredBots;
+    // Prefer retiring already-dead bots first, then oldest
+    const sorted = [...activeBots].sort((a, b) => (a.alive === b.alive ? a.botCreatedAt - b.botCreatedAt : (a.alive ? 1 : -1)));
+    for (let i = 0; i < surplus; i++) {
+      const target = sorted[i];
+      target.botRetiring = true;
+      if (!target.alive) ch.players.delete(target.id);
+    }
+  } else if (bots.length < desiredBots) {
+    const need = desiredBots - bots.length;
+    for (let i = 0; i < need; i++) spawnBotInChannel(ch);
+  }
+}
+
+function updateBotAI(ch, p) {
+  p.botThinkTimer -= DT;
+  if (p.botThinkTimer > 0) return;
+  p.botThinkTimer = 0.18 + Math.random() * 0.18;
+  // Subtle human-like angular error refreshes periodically
+  p.botErrAngle = (Math.random() - 0.5) * 0.56;
+
+  let fx = 0, fy = 0;
+  let nearestDroneDist = Infinity;
+  for (const d of ch.drones) {
+    const dx = p.x - d.x;
+    const dy = p.y - d.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist < nearestDroneDist) nearestDroneDist = dist;
+    const threatRange = d.armed ? 290 : 230;
+    if (dist < threatRange) {
+      const weight = (1 - dist / threatRange) * (d.armed ? 2.4 : 1.35);
+      fx += (dx / dist) * weight;
+      fy += (dy / dist) * weight;
+    }
+  }
+
+  // Keep a polite berth from real players so bots don't block spawns
+  for (const other of ch.players.values()) {
+    if (other.id === p.id || !other.alive || other.isBot) continue;
+    const dx = p.x - other.x;
+    const dy = p.y - other.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist < 145) {
+      const w = (1 - dist / 145) * 0.9;
+      fx += (dx / dist) * w;
+      fy += (dy / dist) * w;
+    }
+  }
+
+  // Soft wall avoidance
+  const margin = 150;
+  if (p.x < margin) fx += (margin - p.x) / margin;
+  if (p.x > WORLD_W - margin) fx -= (p.x - (WORLD_W - margin)) / margin;
+  if (p.y < margin) fy += (margin - p.y) / margin;
+  if (p.y > WORLD_H - margin) fy -= (p.y - (WORLD_H - margin)) / margin;
+
+  if (Math.hypot(fx, fy) < 0.12) {
+    p.botWanderAngle += (Math.random() - 0.5) * 1.1;
+    fx = Math.cos(p.botWanderAngle);
+    fy = Math.sin(p.botWanderAngle);
+  }
+
+  const moveAngle = Math.atan2(fy, fx) + p.botErrAngle;
+  p.ix = Math.cos(moveAngle);
+  p.iy = Math.sin(moveAngle);
+
+  // Occasional dash when a drone gets very close (never perfect)
+  if (nearestDroneDist < 115 && p.dashCooldown <= 0 && Math.random() < 0.34) {
+    p.angle = moveAngle;
+    p.dashTime = 0.18;
+    p.dashCooldown = 1.65 + Math.random() * 0.45;
+  }
+}
+
 function getChannelCounts() {
   const counts = {};
   for (const [id, ch] of channels.entries()) {
-    counts[id] = { online: ch.players.size, cap: ch.cap, name: ch.name };
+    counts[id] = { online: getHumanCount(ch), cap: ch.cap, name: ch.name };
   }
   return counts;
 }
@@ -925,6 +1096,28 @@ function damagePlayer(ch, p) {
 function killPlayer(ch, p) {
   if (!p.alive) return;
   p.alive = false;
+  if (p.isBot) {
+    ch.events.push({
+      kind: 'playerDead',
+      id: p.id,
+      name: p.name,
+      isBot: true,
+      channelId: ch.id,
+      x: p.x,
+      y: p.y,
+      score: Math.floor(p.score || 0),
+      earnedScrap: 0,
+      wave: p.wave || 1,
+      kills: p.kills || 0,
+      time: Number((p.elapsed || 0).toFixed(1))
+    });
+    if (p.botRetiring || getHumanCount(ch) >= BOT_EXIT_HUMANS) {
+      ch.players.delete(p.id);
+    } else {
+      p.respawnTimer = 2.6 + Math.random() * 1.4;
+    }
+    return;
+  }
   const check = validateRunStats(p, ch);
   let verifiedScrap = 0;
   let finalScore = Math.floor(p.score || 0);
@@ -988,6 +1181,11 @@ function findSafeRespawnPoint(ch) {
 }
 
 function stepChannel(ch) {
+  manageChannelBots(ch);
+  if (getHumanCount(ch) === 0) {
+    ch.drones = []; ch.items = []; ch.wave = 1; ch.empSlowTimer = 0;
+    return;
+  }
   // Tick players waiting to respawn (keeps solo channel alive during death->respawn beat!)
   let anyRespawning = false;
   for (const p of ch.players.values()) {
@@ -1001,7 +1199,11 @@ function stepChannel(ch) {
         p.y = safe.y;
         p.vx = 0; p.vy = 0; p.ix = 0; p.iy = 0;
         p.alive = true;
-        p.invulnTime = 3.0;
+        if (p.isBot) {
+          p.score = 0; p.elapsed = 0; p.wave = 1; p.kills = 0; p.combo = 1; p.invulnTime = 2.0;
+        } else {
+          p.invulnTime = 3.0;
+        }
         ch.events.push({ kind: 'revive', id: p.id, name: p.name, x: p.x, y: p.y });
       }
     }
@@ -1027,6 +1229,7 @@ function stepChannel(ch) {
 
   // Players update
   for (const p of alivePlayers) {
+    if (p.isBot) updateBotAI(ch, p);
     p.elapsed += DT;
     const nextWave = 1 + Math.floor(p.elapsed / 11);
     if (nextWave > p.wave) {
@@ -1226,6 +1429,7 @@ setInterval(() => {
       players: [...ch.players.values()].map(p => ({
         id: p.id,
         name: p.name,
+        isBot: !!p.isBot,
         color: p.color,
         skin: p.skin || 'default',
         trail: p.trail || 'standard',
@@ -1310,7 +1514,7 @@ io.on('connection', (socket) => {
       return;
     }
     const ch = getOrCreateChannel(payload.channelId);
-    if (ch.players.size >= ch.cap) {
+    if (getHumanCount(ch) >= ch.cap) {
       socket.emit('joinError', { message: '채널이 가득 찼습니다.' });
       return;
     }
@@ -1372,6 +1576,7 @@ io.on('connection', (socket) => {
       elapsed: 0
     });
 
+    manageChannelBots(ch);
     if (ch.drones.length < 4) {
       spawnDroneInChannel(ch, 'std');
       spawnDroneInChannel(ch, 'std');
