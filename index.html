@@ -466,7 +466,7 @@
       z-index: 2;
       width: 100%;
       height: 100%;
-      max-width: 1360px;
+      max-width: clamp(960px, 94vw, 1480px);
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -484,16 +484,16 @@
     .lobby-agent-card {
       display: flex;
       align-items: center;
-      gap: 9px;
-      padding: 5px 12px 5px 6px;
+      gap: clamp(8px, 0.7vw, 11px);
+      padding: clamp(5px, 0.45vw, 7px) clamp(12px, 0.95vw, 15px) clamp(5px, 0.45vw, 7px) clamp(6px, 0.5vw, 8px);
       background: rgba(7, 15, 30, 0.78);
       border: 1px solid rgba(34, 211, 238, 0.45);
       clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
       box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
     }
     .lobby-avatar {
-      width: 40px;
-      height: 40px;
+      width: clamp(38px, 2.7vw, 46px);
+      height: clamp(38px, 2.7vw, 46px);
       border: 1.5px solid #22d3ee;
       border-radius: 6px;
       overflow: hidden;
@@ -506,8 +506,8 @@
     .lobby-agent-info { display: flex; flex-direction: column; gap: 2px; text-align: left; }
     .lobby-agent-top { display: flex; align-items: center; gap: 5px; }
     #overlay-title .title-badge-chip {
-      font-size: 11px;
-      padding: 1px 6px;
+      font-size: clamp(10.5px, 0.85vw, 12.5px);
+      padding: clamp(1px, 0.16vw, 2.5px) clamp(6px, 0.55vw, 8px);
       border-radius: 4px;
       border: 1px solid rgba(34, 211, 238, 0.55);
       background: rgba(6, 28, 48, 0.85);
@@ -516,35 +516,35 @@
     .lobby-scrap-row {
       display: flex;
       align-items: center;
-      gap: 4px;
-      font-size: 12px;
+      gap: 5px;
+      font-size: clamp(11.5px, 0.95vw, 14px);
       font-weight: 800;
       color: #f8fafc;
       font-variant-numeric: tabular-nums;
     }
-    .lobby-scrap-lbl { color: #94a3b8; font-size: 10.5px; letter-spacing: 0.04em; }
+    .lobby-scrap-lbl { color: #94a3b8; font-size: clamp(10px, 0.82vw, 12px); letter-spacing: 0.04em; }
     .lobby-top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
     #overlay-title .lang-toggle {
       position: static;
-      padding: 6px 12px;
+      padding: clamp(5px, 0.48vw, 8px) clamp(11px, 0.95vw, 14px);
       border-radius: 999px;
       border: 1px solid rgba(34, 211, 238, 0.55);
       background: rgba(7, 15, 30, 0.84);
       color: #f0f9ff;
-      font-size: 11.5px;
+      font-size: clamp(11px, 0.86vw, 13px);
       font-weight: 800;
       letter-spacing: 0.04em;
       cursor: pointer;
     }
     #overlay-title .lang-toggle:hover { background: rgba(34, 211, 238, 0.2); border-color: #22d3ee; }
     .lobby-icon-btn {
-      width: 34px;
-      height: 34px;
+      width: clamp(32px, 2.5vw, 39px);
+      height: clamp(32px, 2.5vw, 39px);
       border-radius: 999px;
       border: 1px solid rgba(34, 211, 238, 0.4);
       background: rgba(7, 15, 30, 0.84);
       color: #e2e8f0;
-      font-size: 15px;
+      font-size: clamp(14px, 1.15vw, 17px);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -556,7 +556,7 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(220px, 0.92fr) minmax(180px, 1.05fr) minmax(290px, 365px);
+      grid-template-columns: minmax(220px, 0.96fr) minmax(170px, 1.08fr) minmax(290px, clamp(340px, 27vw, 396px));
       align-items: center;
       gap: 12px;
       padding: 4px 2px;
@@ -567,18 +567,18 @@
       align-items: flex-start;
       gap: 10px;
     }
-    .lobby-logo-wrap { width: 100%; max-width: 340px; }
+    .lobby-logo-wrap { width: 100%; max-width: clamp(270px, 27vw, 405px); }
     .lobby-logo-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 22px rgba(6, 182, 212, 0.28)); }
     .lobby-rank-strip {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 7px;
-      padding: 7px 14px;
+      gap: clamp(6px, 0.6vw, 10px);
+      padding: clamp(6px, 0.58vw, 9px) clamp(12px, 1.25vw, 18px);
       background: rgba(7, 15, 30, 0.82);
       border: 1px solid rgba(34, 211, 238, 0.38);
       clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-      font-size: 11.5px;
+      font-size: clamp(11px, 0.98vw, 13.5px);
       font-weight: 800;
       color: #e2e8f0;
       white-space: nowrap;
@@ -590,7 +590,7 @@
     .lobby-panel {
       position: relative;
       width: 100%;
-      padding: 16px 16px 14px;
+      padding: clamp(12px, 1.2vw, 18px) clamp(13px, 1.2vw, 18px) clamp(11px, 1.05vw, 16px);
       background: linear-gradient(170deg, rgba(10, 20, 38, 0.84) 0%, rgba(12, 16, 34, 0.88) 100%);
       border: 1px solid rgba(34, 211, 238, 0.42);
       clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
@@ -710,7 +710,7 @@
     .lobby-play-btn:active { transform: scale(0.985); }
     .play-chev { font-size: 24px; font-weight: 900; color: #e0f2fe; opacity: 0.9; line-height: 1; padding: 0 4px; }
     .play-center { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
-    .play-main { font-size: 23px; font-weight: 900; letter-spacing: 0.08em; color: #ffffff; }
+    .play-main { font-size: clamp(20px, 1.75vw, 25px); font-weight: 900; letter-spacing: 0.08em; color: #ffffff; }
     .play-sub { font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; color: #e0f2fe; opacity: 0.9; margin-top: 2px; }
 
     #overlay-title .lobby-sub-btns {
@@ -852,6 +852,18 @@
     }
     @media (orientation: landscape) and (max-height: 559px) {
       .lobby-ping-chip { padding: 3px 7px; font-size: 9.5px; }
+    }
+    @media (min-width: 1280px) and (min-height: 620px) {
+      .lobby-ping-chip { padding: 6px 12px; font-size: 12px; }
+      #overlay-title .channel-btn { padding: 9px 5px; }
+      #overlay-title .ch-name { font-size: 12px; }
+      #overlay-title .ch-meta { font-size: 10.5px; }
+      #overlay-title .lobby-sub-btns .home-rank-btn { padding: 9px 5px; font-size: 12.5px; }
+    }
+    @media (max-height: 600px) and (orientation: landscape) {
+      .lobby-logo-wrap { max-width: clamp(220px, 24vw, 290px); }
+      .lobby-panel { padding: 10px 12px 9px; gap: 7px; }
+      .lobby-play-btn { padding: 8px 12px; }
     }
   </style>
 </head>
