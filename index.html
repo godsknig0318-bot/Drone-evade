@@ -997,32 +997,57 @@
       .lobby-play-btn::after, .mode-btn.active[data-mode="hard"], #wave-banner.show, .overlay:not(.hidden) .card, .overlay:not(.hidden) .lobby-shell { animation: none !important; }
       button, .primary-btn, .secondary-btn, .lobby-play-btn { transition: none !important; }
     }
-    #audio-popover {
-      position: fixed;
-      top: calc(56px + env(safe-area-inset-top));
-      right: calc(14px + env(safe-area-inset-right));
-      z-index: 60;
-      width: 210px;
-      padding: 11px 12px;
+    /* ===== Settings Modal (Dark Neon + Corner Brackets + Touch Sliders) ===== */
+    #overlay-settings .card {
+      position: relative;
+      width: min(360px, 92vw);
+      padding: 20px 20px 16px;
       border-radius: 10px;
-      border: 1px solid rgba(34,211,238,0.48);
-      background: rgba(8,15,28,0.94);
-      backdrop-filter: blur(10px);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      font-size: 11.5px;
-      color: #e2e8f0;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(180deg, rgba(11, 18, 32, 0.96), rgba(6, 10, 18, 0.98));
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(186, 230, 253, 0.12);
+      overflow: hidden;
+      text-align: left;
     }
-    #audio-popover.hidden { display: none !important; }
+    #overlay-settings .card::before, #overlay-settings .card::after {
+      content: ''; position: absolute; width: 12px; height: 12px; pointer-events: none;
+      border-color: #22d3ee; border-style: solid;
+    }
+    #overlay-settings .card::before { top: 0; left: 0; border-width: 2px 0 0 2px; }
+    #overlay-settings .card::after { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+    .settings-sec-title {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #67e8f9;
+      margin: 10px 0 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(56,189,248,0.22);
+    }
+    .settings-audio-group {
+      display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin-bottom: 10px;
+      border-radius: 8px; border: 1px solid rgba(125,211,252,0.2); background: rgba(15,23,42,0.72);
+    }
     .ap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ap-label { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .ap-val { font-size: 12px; font-weight: 800; color: #94a3b8; font-variant-numeric: tabular-nums; margin-left: auto; margin-right: 8px; }
     .ap-toggle {
-      padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(34,211,238,0.45);
-      background: rgba(14,165,233,0.18); color: #bae6fd; font-size: 10.5px; font-weight: 800; cursor: pointer;
+      min-width: 52px; padding: 5px 10px; border-radius: 6px;
+      border: 1px solid rgba(34,211,238,0.55); background: rgba(14,165,233,0.22);
+      color: #e0f2fe; font-size: 11px; font-weight: 900; cursor: pointer;
     }
-    .ap-toggle.off { border-color: rgba(148,163,184,0.3); background: rgba(30,41,59,0.7); color: #94a3b8; }
-    #ap-bgm-vol { width: 100%; accent-color: #22d3ee; cursor: pointer; }
+    .ap-toggle.off { border-color: rgba(148,163,184,0.3); background: rgba(30,41,59,0.72); color: #94a3b8; }
+    .touch-slider-wrap { min-height: 42px; display: flex; align-items: center; }
+    .touch-slider {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+      border-radius: 999px; background: rgba(51,65,85,0.9); outline: none; cursor: pointer;
+      touch-action: pan-x;
+    }
+    .touch-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 50%;
+      background: #22d3ee; border: 2px solid #e0f2fe; box-shadow: 0 0 10px rgba(34,211,238,0.65); cursor: pointer;
+    }
+    .touch-slider::-moz-range-thumb {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #22d3ee; border: 2px solid #e0f2fe; box-shadow: 0 0 10px rgba(34,211,238,0.65); cursor: pointer;
+    }
+    .touch-slider.sfx-slider::-webkit-slider-thumb { background: #fbbf24; border-color: #fef3c7; box-shadow: 0 0 10px rgba(251,191,36,0.6); }
+    .touch-slider.sfx-slider::-moz-range-thumb { background: #fbbf24; border-color: #fef3c7; box-shadow: 0 0 10px rgba(251,191,36,0.6); }
   </style>
 </head>
 <body>
@@ -1095,7 +1120,7 @@
       </div>
       <div class="hud-actions">
         <button class="icon-btn" id="btn-fs" aria-label="전체화면" title="전체화면">⛶</button>
-        <button class="icon-btn" id="btn-hud-audio" aria-label="오디오 설정" title="BGM / SFX">🎚</button><button class="icon-btn" id="btn-mute" aria-label="음소거">🔊</button>
+        <button class="icon-btn" id="btn-hud-settings" aria-label="설정" title="설정">⚙️</button><button class="icon-btn" id="btn-mute" aria-label="음소거">🔊</button>
       </div>
     </div>
 
@@ -1164,7 +1189,7 @@
           <div class="lobby-top-actions">
             <span class="lobby-ping-chip" id="lobby-ping-chip"><span class="ping-dot" id="lobby-ping-dot"></span><span id="lobby-ping-val">--ms</span></span>
             <button type="button" class="lang-toggle" id="btn-lang-toggle">KO / EN</button>
-            <button type="button" class="lobby-icon-btn" id="btn-audio-menu" aria-label="Audio Settings" title="BGM / SFX">🎚</button><button type="button" class="lobby-icon-btn" id="btn-lobby-mute" aria-label="Sound">🔊</button>
+            <button type="button" class="lobby-icon-btn" id="btn-settings" aria-label="Settings" title="Settings">⚙️</button><button type="button" class="lobby-icon-btn" id="btn-lobby-mute" aria-label="Sound">🔊</button>
           </div>
         </div>
 
@@ -1803,19 +1828,23 @@
 
       // Web Audio SFX + 3-Track BGM Manager (0.6s Crossfade, 0.45x Ducking, localStorage, Autoplay Unlock)
       let audioCtx = null;
-      let bgmMuted = false, sfxMuted = false, bgmVolScale = 1.0, muted = false;
+      let bgmMuted = false, sfxMuted = false, bgmVolScale = 0.35, sfxVolScale = 0.60, muted = false;
       try {
         bgmMuted = localStorage.getItem('drone_bgm_muted') === '1';
         sfxMuted = localStorage.getItem('drone_sfx_muted') === '1';
-        const savedV = parseFloat(localStorage.getItem('drone_bgm_vol'));
-        if (Number.isFinite(savedV) && savedV >= 0 && savedV <= 1) bgmVolScale = savedV;
+        const savedB = parseFloat(localStorage.getItem('drone_bgm_vol'));
+        if (Number.isFinite(savedB) && savedB >= 0 && savedB <= 1) bgmVolScale = savedB;
+        const savedS = parseFloat(localStorage.getItem('drone_sfx_vol'));
+        if (Number.isFinite(savedS) && savedS >= 0 && savedS <= 1) sfxVolScale = savedS;
+        if (bgmVolScale === 0) bgmMuted = true;
+        if (sfxVolScale === 0) sfxMuted = true;
         muted = bgmMuted && sfxMuted;
       } catch {}
 
       const BGM_TRACKS = {
-        lobby:  { src: '/audio/bgm-lobby.mp3',  vol: 0.32 },
-        normal: { src: '/audio/bgm-normal.mp3', vol: 0.35 },
-        hard:   { src: '/audio/bgm-hard.mp3',   vol: 0.38 }
+        lobby:  { src: '/audio/bgm-lobby.mp3',  vol: 0.92 },
+        normal: { src: '/audio/bgm-normal.mp3', vol: 1.00 },
+        hard:   { src: '/audio/bgm-hard.mp3',   vol: 1.00 }
       };
       const bgmEls = {};
       const bgmFades = new Map();
@@ -1906,13 +1935,22 @@
         const bb = document.getElementById('ap-bgm-btn');
         const sb = document.getElementById('ap-sfx-btn');
         const sl = document.getElementById('ap-bgm-vol');
-        if (bb) { bb.textContent = bgmMuted || muted ? 'OFF' : 'ON'; bb.classList.toggle('off', bgmMuted || muted); }
-        if (sb) { sb.textContent = sfxMuted || muted ? 'OFF' : 'ON'; sb.classList.toggle('off', sfxMuted || muted); }
-        if (sl) sl.value = String(Math.round(bgmVolScale * 100));
+        const ss = document.getElementById('ap-sfx-vol');
+        const bp = document.getElementById('ap-bgm-pct');
+        const sp = document.getElementById('ap-sfx-pct');
+        const bOff = bgmMuted || muted || bgmVolScale <= 0;
+        const sOff = sfxMuted || muted || sfxVolScale <= 0;
+        if (bb) { bb.textContent = bOff ? 'OFF' : 'ON'; bb.classList.toggle('off', bOff); }
+        if (sb) { sb.textContent = sOff ? 'OFF' : 'ON'; sb.classList.toggle('off', sOff); }
+        if (sl) sl.value = String(Math.round((bOff ? 0 : bgmVolScale) * 100));
+        if (ss) ss.value = String(Math.round((sOff ? 0 : sfxVolScale) * 100));
+        if (bp) bp.textContent = `${Math.round((bOff ? 0 : bgmVolScale) * 100)}%`;
+        if (sp) sp.textContent = `${Math.round((sOff ? 0 : sfxVolScale) * 100)}%`;
         try {
           localStorage.setItem('drone_bgm_muted', bgmMuted ? '1' : '0');
           localStorage.setItem('drone_sfx_muted', sfxMuted ? '1' : '0');
           localStorage.setItem('drone_bgm_vol', String(bgmVolScale));
+          localStorage.setItem('drone_sfx_vol', String(sfxVolScale));
         } catch {}
       }
 
@@ -1946,7 +1984,7 @@
 
       const beep = (f1, f2, dur, type = 'sine', vol = 0.08) => {
         if (muted || sfxMuted || !audioCtx) return;
-        const scaledVol = vol * 0.82; // Balanced cleanly with BGM
+        const scaledVol = vol * 1.15 * sfxVolScale; // Driven by Settings SFX slider (default 60%)
         const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
         o.type = type; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
         g.gain.setValueAtTime(scaledVol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
@@ -3102,49 +3140,81 @@
         playBgm(desiredBgmKey || 'lobby', bgmDucked);
         syncAudioUi();
       });
-      const audioPop = document.getElementById('audio-popover');
-      const toggleAudioPop = (e) => {
-        e.stopPropagation();
+      const settingsOverlay = document.getElementById('overlay-settings');
+      const openSettings = (e) => {
+        if (e) e.stopPropagation();
         ensureAudio();
-        if (audioPop) audioPop.classList.toggle('hidden');
+        const isKo = !isEnLang();
+        const st = document.getElementById('settings-title');
+        const sh = document.getElementById('settings-audio-heading');
+        const slbl = document.getElementById('ap-sfx-label');
+        const scls = document.getElementById('btn-close-settings');
+        if (st) st.textContent = isKo ? '설정' : 'Settings';
+        if (sh) sh.textContent = isKo ? '[오디오 설정]' : '[AUDIO SETTINGS]';
+        if (slbl) slbl.textContent = isKo ? '효과음 (SFX)' : 'SFX';
+        if (scls) scls.textContent = isKo ? '닫기' : 'Close';
+        syncAudioUi();
+        if (settingsOverlay) settingsOverlay.classList.remove('hidden');
       };
-      const bam = document.getElementById('btn-audio-menu');
-      const bha = document.getElementById('btn-hud-audio');
-      if (bam) bam.addEventListener('click', toggleAudioPop);
-      if (bha) bha.addEventListener('click', toggleAudioPop);
-      document.addEventListener('click', (e) => {
-        if (audioPop && !audioPop.classList.contains('hidden') && !audioPop.contains(e.target) && e.target !== bam && e.target !== bha) {
-          audioPop.classList.add('hidden');
-        }
-      });
+      const closeSettings = () => { if (settingsOverlay) settingsOverlay.classList.add('hidden'); };
+      const btnSet = document.getElementById('btn-settings');
+      const btnHudSet = document.getElementById('btn-hud-settings');
+      const btnCloseSet = document.getElementById('btn-close-settings');
+      if (btnSet) btnSet.addEventListener('click', openSettings);
+      if (btnHudSet) btnHudSet.addEventListener('click', openSettings);
+      if (btnCloseSet) btnCloseSet.addEventListener('click', closeSettings);
+      if (settingsOverlay) settingsOverlay.addEventListener('click', (e) => { if (e.target === settingsOverlay) closeSettings(); });
+
       const apBgmBtn = document.getElementById('ap-bgm-btn');
       const apSfxBtn = document.getElementById('ap-sfx-btn');
       const apBgmVol = document.getElementById('ap-bgm-vol');
+      const apSfxVol = document.getElementById('ap-sfx-vol');
       if (apBgmBtn) apBgmBtn.addEventListener('click', () => {
         ensureAudio();
         bgmMuted = !bgmMuted;
-        if (!bgmMuted) muted = false;
+        if (!bgmMuted) {
+          muted = false;
+          if (bgmVolScale <= 0) bgmVolScale = 0.35;
+        }
         playBgm(desiredBgmKey || 'lobby', bgmDucked);
         syncAudioUi();
       });
       if (apSfxBtn) apSfxBtn.addEventListener('click', () => {
         ensureAudio();
         sfxMuted = !sfxMuted;
-        if (!sfxMuted) muted = false;
+        if (!sfxMuted) {
+          muted = false;
+          if (sfxVolScale <= 0) sfxVolScale = 0.60;
+          beep(660, 920, 0.09, 'sine', 0.08);
+        }
         syncAudioUi();
       });
       if (apBgmVol) apBgmVol.addEventListener('input', () => {
         ensureAudio();
         bgmVolScale = Math.max(0, Math.min(1, Number(apBgmVol.value) / 100));
-        if (bgmVolScale > 0 && bgmMuted) bgmMuted = false;
+        bgmMuted = bgmVolScale === 0;
         if (!bgmMuted) muted = false;
         const el = bgmEls[activeBgmKey];
         if (el) {
-          if (el.paused) playBgm(activeBgmKey, bgmDucked);
-          else fadeAudioEl(el, bgmTargetVol(activeBgmKey), 120, false);
+          if (bgmMuted) fadeAudioEl(el, 0, 120, true);
+          else if (el.paused) playBgm(activeBgmKey, bgmDucked);
+          else fadeAudioEl(el, bgmTargetVol(activeBgmKey), 100, false);
         }
         syncAudioUi();
       });
+      if (apSfxVol) {
+        apSfxVol.addEventListener('input', () => {
+          ensureAudio();
+          sfxVolScale = Math.max(0, Math.min(1, Number(apSfxVol.value) / 100));
+          sfxMuted = sfxVolScale === 0;
+          if (!sfxMuted) muted = false;
+          syncAudioUi();
+        });
+        apSfxVol.addEventListener('change', () => {
+          ensureAudio();
+          if (!sfxMuted && sfxVolScale > 0) beep(660, 920, 0.09, 'sine', 0.08);
+        });
+      }
       syncAudioUi();
       const btnFs = document.getElementById('btn-fs');
       const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -5581,10 +5651,32 @@
       </div>
     </div>
   </div>
-  <div id="audio-popover" class="hidden" role="dialog" aria-label="Audio Settings">
-    <div class="ap-row"><span style="font-weight:800;color:#67e8f9;">BGM</span><button type="button" class="ap-toggle" id="ap-bgm-btn">ON</button></div>
-    <input type="range" id="ap-bgm-vol" min="0" max="100" step="5" value="100" aria-label="BGM Volume" />
-    <div class="ap-row"><span style="font-weight:800;color:#fde68a;">SFX</span><button type="button" class="ap-toggle" id="ap-sfx-btn">ON</button></div>
+  <div class="overlay hidden" id="overlay-settings" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="card">
+      <h1 id="settings-title" style="font-size:20px;margin:0 0 4px;text-align:center;">설정</h1>
+      <div class="settings-sec-title" id="settings-audio-heading">[오디오 설정]</div>
+      <div class="settings-audio-group">
+        <div class="ap-row">
+          <span class="ap-label" style="color:#67e8f9;">BGM</span>
+          <span class="ap-val" id="ap-bgm-pct">35%</span>
+          <button type="button" class="ap-toggle" id="ap-bgm-btn">ON</button>
+        </div>
+        <div class="touch-slider-wrap">
+          <input type="range" class="touch-slider" id="ap-bgm-vol" min="0" max="100" step="1" value="35" aria-label="BGM Volume" />
+        </div>
+      </div>
+      <div class="settings-audio-group">
+        <div class="ap-row">
+          <span class="ap-label" id="ap-sfx-label" style="color:#fde68a;">효과음 (SFX)</span>
+          <span class="ap-val" id="ap-sfx-pct">60%</span>
+          <button type="button" class="ap-toggle" id="ap-sfx-btn">ON</button>
+        </div>
+        <div class="touch-slider-wrap">
+          <input type="range" class="touch-slider sfx-slider" id="ap-sfx-vol" min="0" max="100" step="1" value="60" aria-label="SFX Volume" />
+        </div>
+      </div>
+      <button type="button" class="secondary-btn" id="btn-close-settings" style="width:100%;margin-top:6px;">닫기</button>
+    </div>
   </div>
 </body>
 </html>
