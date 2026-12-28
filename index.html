@@ -865,6 +865,88 @@
       .lobby-panel { padding: 10px 12px 9px; gap: 7px; }
       .lobby-play-btn { padding: 8px 12px; }
     }
+    /* ===== Commercial Game Feel / Juice UI ===== */
+    button, .primary-btn, .secondary-btn, .lobby-play-btn, .channel-btn, .mode-btn, .home-rank-btn, .lobby-icon-btn, .lang-toggle {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease, border-color 0.14s ease, box-shadow 0.18s ease;
+    }
+    button:hover:not(:disabled), .primary-btn:hover:not(:disabled), .secondary-btn:hover:not(:disabled), .channel-btn:hover, .mode-btn:hover, .home-rank-btn:hover, .lobby-icon-btn:hover {
+      transform: translateY(-1px);
+    }
+    button:active:not(:disabled), .primary-btn:active:not(:disabled), .secondary-btn:active:not(:disabled), .lobby-play-btn:active, .channel-btn:active, .mode-btn:active, .home-rank-btn:active, .lobby-icon-btn:active {
+      transform: scale(0.95);
+    }
+    .lobby-play-btn { position: relative; overflow: hidden; }
+    .lobby-play-btn::after {
+      content: "";
+      position: absolute;
+      top: -40%;
+      left: -60%;
+      width: 38%;
+      height: 180%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.38) 50%, transparent 100%);
+      transform: rotate(22deg);
+      pointer-events: none;
+      animation: playShimmer 3.6s ease-in-out infinite;
+    }
+    @keyframes playShimmer {
+      0%, 72% { left: -60%; opacity: 0; }
+      78% { opacity: 1; }
+      94% { left: 130%; opacity: 0.9; }
+      100% { left: 130%; opacity: 0; }
+    }
+    @keyframes hardPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(244,63,94,0.28), 0 0 8px rgba(244,63,94,0.18) inset; }
+      50% { box-shadow: 0 0 18px rgba(244,63,94,0.58), 0 0 12px rgba(244,63,94,0.34) inset; }
+    }
+    .mode-btn.active[data-mode="hard"] {
+      animation: hardPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes modalPopIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .overlay:not(.hidden) .card,
+    .overlay:not(.hidden) .lobby-shell {
+      animation: modalPopIn 0.18s ease-out both;
+    }
+    @keyframes hudPopAnim {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.24); }
+      100% { transform: scale(1); }
+    }
+    .hud-pop { animation: hudPopAnim 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+    #wave-banner {
+      position: fixed;
+      top: clamp(68px, 12vh, 108px);
+      left: 50%;
+      transform: translateX(-50%) scaleX(0.92);
+      z-index: 32;
+      pointer-events: none;
+      padding: 6px 26px;
+      border-top: 1px solid rgba(34,211,238,0.65);
+      border-bottom: 1px solid rgba(34,211,238,0.65);
+      background: linear-gradient(90deg, transparent 0%, rgba(6,16,32,0.88) 20%, rgba(6,16,32,0.88) 80%, transparent 100%);
+      color: #67e8f9;
+      font-size: clamp(13px, 1.5vw, 17px);
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      white-space: nowrap;
+      opacity: 0;
+      text-shadow: 0 0 10px rgba(34,211,238,0.6);
+    }
+    #wave-banner.show {
+      animation: waveSlideBanner 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes waveSlideBanner {
+      0% { opacity: 0; transform: translateX(-62%) scaleX(0.92); }
+      16% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+      80% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+      100% { opacity: 0; transform: translateX(-38%) scaleX(0.94); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lobby-play-btn::after, .mode-btn.active[data-mode="hard"], #wave-banner.show, .overlay:not(.hidden) .card, .overlay:not(.hidden) .lobby-shell { animation: none !important; }
+      button, .primary-btn, .secondary-btn, .lobby-play-btn { transition: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -925,6 +1007,7 @@
   <div id="game-container">
     <canvas id="game-canvas"></canvas>
     <div id="danger-vignette"></div>
+    <div id="wave-banner" aria-live="polite"></div>
 
     <div id="hud">
       <div class="hud-group">
@@ -1708,7 +1791,55 @@
 
       let latestState = null;
       let rankings = { dailyPeriod: '', weeklyPeriod: '', daily: [], weekly: [] };
-      const particles = [], shockwaves = [], floatTexts = [], scorches = [], trailFx = [], explosions = [];
+      const particles = [], shockwaves = [], floatTexts = [], scorches = [], trailFx = [], explosions = [], dashGhosts = [];
+      const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      let shakeIntensity = 0, kickX = 0, kickY = 0, deathFlashTimer = 0, lastComboPop = 1, lastWaveBanner = 0, countUpRaf = null;
+      function triggerShake(amount) {
+        if (REDUCED_MOTION) return;
+        shakeIntensity = Math.min(14, Math.max(shakeIntensity, amount));
+      }
+      function triggerWaveBanner(w) {
+        if (!w || w <= lastWaveBanner || w <= 1) return;
+        lastWaveBanner = w;
+        const wb = document.getElementById('wave-banner');
+        if (!wb) return;
+        wb.textContent = isEnLang() ? `WAVE ${w} — DRONE SURGE` : `WAVE ${w} — DRONE SURGE`;
+        wb.classList.remove('show');
+        void wb.offsetWidth;
+        wb.classList.add('show');
+      }
+      function triggerHudPop(id) {
+        if (REDUCED_MOTION) return;
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hud-pop');
+        void el.offsetWidth;
+        el.classList.add('hud-pop');
+      }
+      function runGameoverCountUp(targetTime, targetScore, targetKills) {
+        if (countUpRaf) { cancelAnimationFrame(countUpRaf); countUpRaf = null; }
+        const tEl = document.getElementById('stat-time');
+        const sEl = document.getElementById('stat-score');
+        const kEl = document.getElementById('stat-kills');
+        if (REDUCED_MOTION) {
+          if (tEl) tEl.textContent = formatTime(targetTime);
+          if (sEl) sEl.textContent = Math.floor(targetScore).toLocaleString();
+          if (kEl) kEl.textContent = String(targetKills);
+          return;
+        }
+        const dur = 480;
+        const start = performance.now();
+        const tick = (now) => {
+          const p = Math.min(1, (now - start) / dur);
+          const ease = 1 - Math.pow(1 - p, 3);
+          if (tEl) tEl.textContent = formatTime(targetTime * ease);
+          if (sEl) sEl.textContent = Math.floor(targetScore * ease).toLocaleString();
+          if (kEl) kEl.textContent = String(Math.round(targetKills * ease));
+          if (p < 1) countUpRaf = requestAnimationFrame(tick);
+          else countUpRaf = null;
+        };
+        countUpRaf = requestAnimationFrame(tick);
+      }
       let avgFrameMs = 16.7, fxScale = 1;
       let shakeTime = 0, shakeMag = 0, radarAngle = 0, hitStopTimer = 0, mySpeedBoost = 0, myShield = 0, localBest = 0;
       try { localBest = parseInt(localStorage.getItem("drone_rt_best") || "0", 10) || 0; } catch {}
@@ -1969,6 +2100,9 @@
           document.getElementById('hud-score').textContent = Math.floor(me.score).toLocaleString();
           document.getElementById('hud-combo').textContent = `x${me.combo}`;
           document.getElementById('hud-wave').textContent = String(me.wave);
+          triggerWaveBanner(me.wave);
+          if (me.combo >= 3 && me.combo > lastComboPop) triggerHudPop('hud-combo-pill');
+          lastComboPop = me.combo;
           const _cp = document.getElementById('hud-combo-pill');
           _cp.classList.toggle('combo-active', me.combo >= 2);
           _cp.classList.toggle('combo-tier2', me.combo >= 3 && me.combo < 5);
@@ -2008,7 +2142,10 @@
             });
             while (scorches.length > maxScorches) scorches.shift();
 
-            if (ev.chain && me && Math.hypot(me.x - ev.x, me.y - ev.y) < 520) hitStopTimer = 0.03;
+            if (ev.chain && me && Math.hypot(me.x - ev.x, me.y - ev.y) < 560 && !REDUCED_MOTION) hitStopTimer = Math.max(hitStopTimer, 0.045);
+            if (me && Math.hypot(me.x - ev.x, me.y - ev.y) < 680) {
+              triggerShake((dtype === 'heavy' ? 7.5 : (dtype === 'fast' ? 4.0 : 5.2)) * (ev.chain ? 1.35 : 1.0));
+            }
 
             if (onScreen) {
               const dur = dtype === 'heavy' ? 0.54 : (dtype === 'fast' ? 0.34 : 0.42);
@@ -2125,7 +2262,9 @@
               predLocal.angle = ev.angle;
             }
             predLocal.dashTime = 0.17;
+        if (!REDUCED_MOTION) { kickX = -Math.cos(angle) * 2.2; kickY = -Math.sin(angle) * 2.2; triggerShake(2.2); }
           } else if (ev.kind === 'playerDead' && ev.id === myId) {
+            if (!REDUCED_MOTION) { hitStopTimer = 0.09; deathFlashTimer = 0.16; triggerShake(11); }
             hideRespawnBanner();
             beep(250, 65, 0.5, 'sawtooth', 0.12);
             inGame = false;
@@ -2148,9 +2287,7 @@
             const newlyUnlocked = checkTitleUnlocks(false);
             saveProfile();
 
-            document.getElementById('stat-time').textContent = formatTime(ev.time);
-            document.getElementById('stat-score').textContent = ev.score.toLocaleString();
-            document.getElementById('stat-kills').textContent = String(ev.kills);
+            runGameoverCountUp(ev.time || 0, ev.score || 0, ev.kills || 0);
             document.getElementById('stat-wave').textContent = String(ev.wave);
             const rewardEl = document.getElementById('over-reward');
             if (rewardEl) {
@@ -2371,9 +2508,8 @@
         beep(250, 65, 0.5, 'sawtooth', 0.12);
         const timeVal = me.elapsed || 0;
         const scoreVal = Math.floor(me.score || 0);
-        document.getElementById('stat-time').textContent = formatTime(timeVal);
-        document.getElementById('stat-score').textContent = scoreVal.toLocaleString();
-        document.getElementById('stat-kills').textContent = String(me.kills || 0);
+        if (!REDUCED_MOTION) { hitStopTimer = 0.09; deathFlashTimer = 0.16; triggerShake(11); }
+        runGameoverCountUp(timeVal, scoreVal, me.kills || 0);
         document.getElementById('stat-wave').textContent = String(me.wave || 1);
         const rewardEl = document.getElementById('over-reward');
         if (rewardEl) {
@@ -3353,6 +3489,17 @@
         const dt = rawDt;
         radarAngle += dt * 0.55;
         if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+        if (shakeIntensity > 0.05) shakeIntensity *= Math.exp(-11 * rawDt); else shakeIntensity = 0;
+        kickX *= Math.exp(-18 * rawDt); kickY *= Math.exp(-18 * rawDt);
+        if (deathFlashTimer > 0) {
+          deathFlashTimer = Math.max(0, deathFlashTimer - rawDt);
+          const dv = document.getElementById('danger-vignette');
+          if (dv) dv.style.opacity = String(Math.min(0.95, deathFlashTimer / 0.16));
+        }
+        for (let i = dashGhosts.length - 1; i >= 0; i--) {
+          dashGhosts[i].life -= dt;
+          if (dashGhosts[i].life <= 0) dashGhosts.splice(i, 1);
+        }
 
         // Smooth local player prediction
         if (inGame && predLocal.ready) {
@@ -3487,6 +3634,15 @@
             ctx.lineWidth = 2;
             ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r * 0.72, 0, Math.PI * 2); ctx.stroke();
           }
+          ctx.restore();
+        }
+        for (const g of dashGhosts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, (g.life / g.maxLife) * 0.34);
+          ctx.translate(g.x, g.y);
+          ctx.rotate(g.angle);
+          ctx.fillStyle = g.color;
+          ctx.beginPath(); ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         for (const s of shockwaves) {
@@ -3911,7 +4067,21 @@
               }
             }
             const isMoving = isMe ? (Math.hypot(predLocal.vx, predLocal.vy) > 25) : true;
-            drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId, isMoving);
+            const isDashingNow = p.dash || (isMe && predLocal.dashTime > 0);
+            if (isDashingNow && !REDUCED_MOTION && Math.random() < 0.72) {
+              dashGhosts.push({ x: px, y: py, angle: pa, color: isMe ? '#38bdf8' : (p.color || '#67e8f9'), life: 0.22, maxLife: 0.22 });
+              if (dashGhosts.length > 16) dashGhosts.shift();
+            }
+            if (isDashingNow && !REDUCED_MOTION) {
+              ctx.save();
+              ctx.rotate(pa);
+              ctx.scale(1.2, 0.85);
+              ctx.rotate(-pa);
+              drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId, isMoving);
+              ctx.restore();
+            } else {
+              drawAgent(pa, isMe ? '#38bdf8' : p.color, isMe, p.invuln, skinId, isMoving);
+            }
             ctx.restore();
             const titleObj = TITLE_MAP[titleId] || TITLE_MAP.rookie;
             ctx.save(); ctx.textAlign = 'center';
