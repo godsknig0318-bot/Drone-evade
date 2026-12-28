@@ -137,12 +137,62 @@
     }
     #control-hint { font-size: 12px; color: rgba(148,163,184,0.78); background: rgba(7,11,18,0.62); padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.12); }
     #dash-btn {
+      --cd-deg: 360deg;
       pointer-events: auto; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      width: clamp(78px, 21vmin, 118px); height: clamp(78px, 21vmin, 118px); border-radius: 50%; border: 2.5px solid var(--cyan); background: rgba(14,165,233,0.2);
-      color: #f0f9ff; font-weight: 800; font-size: clamp(13px, 3.4vmin, 18px); cursor: pointer; backdrop-filter: blur(8px); overflow: hidden;
+      width: clamp(78px, 21vmin, 118px); height: clamp(78px, 21vmin, 118px); border-radius: 50%;
+      border: 2.5px solid var(--cyan);
+      background: conic-gradient(rgba(14,165,233,0.32) 0deg var(--cd-deg), rgba(15,23,42,0.78) var(--cd-deg) 360deg);
+      box-shadow: 0 0 14px rgba(34,211,238,0.28), inset 0 0 12px rgba(34,211,238,0.16);
+      color: #f0f9ff; font-weight: 800; font-size: clamp(13px, 3.4vmin, 18px); cursor: pointer; backdrop-filter: blur(8px); overflow: visible;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, box-shadow 0.18s ease, opacity 0.14s ease;
     }
-    #dash-btn.cooling { border-color: rgba(148,163,184,0.35); background: rgba(15,23,42,0.55); color: var(--muted); }
-    #dash-cooldown-bar { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(56,189,248,0.28); height: 0%; pointer-events: none; }
+    #dash-btn.cooling {
+      border-color: rgba(148,163,184,0.4);
+      background: conic-gradient(rgba(56,189,248,0.36) 0deg var(--cd-deg), rgba(10,16,30,0.82) var(--cd-deg) 360deg);
+      box-shadow: none;
+      color: rgba(203,213,225,0.78);
+    }
+    #dash-btn.dash-press {
+      transform: scale(0.88) !important;
+      border-color: #e0f2fe !important;
+      box-shadow: 0 0 22px rgba(34,211,238,0.85), inset 0 0 14px rgba(186,230,253,0.45) !important;
+    }
+    #dash-btn.dash-ripple::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2.5px solid #22d3ee;
+      pointer-events: none;
+      animation: dashRippleBurst 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes dashRippleBurst {
+      0% { transform: scale(0.92); opacity: 0.95; }
+      100% { transform: scale(1.52); opacity: 0; }
+    }
+    @keyframes dashMicroShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      55% { transform: translateX(3px); }
+      80% { transform: translateX(-2px); }
+    }
+    #dash-btn.dash-shake { animation: dashMicroShake 0.18s ease-out; }
+    @keyframes dashReadyPop {
+      0% { transform: scale(1); box-shadow: 0 0 10px rgba(34,211,238,0.3); }
+      45% { transform: scale(1.1); box-shadow: 0 0 26px rgba(34,211,238,0.9), 0 0 0 4px rgba(34,211,238,0.28); }
+      100% { transform: scale(1); box-shadow: 0 0 14px rgba(34,211,238,0.28); }
+    }
+    #dash-btn.dash-ready-pop { animation: dashReadyPop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    #dash-cd-text {
+      position: relative; z-index: 2; font-size: clamp(11px, 2.7vmin, 14px); font-weight: 900;
+      color: #7dd3fc; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 2px; display: none;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+    #dash-cooldown-bar { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      #dash-btn.dash-ripple::after, #dash-btn.dash-shake, #dash-btn.dash-ready-pop { animation: none !important; }
+    }
     .key-badge { font-size: clamp(9px, 2.2vmin, 12px); opacity: 0.78; margin-top: 2px; }
 
     .overlay {
@@ -1055,7 +1105,7 @@
 
     <div id="bottom-controls">
       <div id="control-hint">이동: WASD / 방향키 / 드래그 · 대시: Space / Shift</div>
-      <button id="dash-btn" aria-label="대시"><div id="dash-cooldown-bar"></div><span style="position:relative;z-index:1;">DASH</span><span class="key-badge" style="position:relative;z-index:1;">SPACE</span></button>
+      <button id="dash-btn" aria-label="대시"><div id="dash-cooldown-bar"></div><span style="position:relative;z-index:1;">DASH</span><span id="dash-cd-text"></span><span class="key-badge" style="position:relative;z-index:1;">SPACE</span></button>
     </div>
 
     <div class="overlay" id="overlay-title">
@@ -1794,6 +1844,62 @@
       const particles = [], shockwaves = [], floatTexts = [], scorches = [], trailFx = [], explosions = [], dashGhosts = [];
       const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       let shakeIntensity = 0, kickX = 0, kickY = 0, deathFlashTimer = 0, lastComboPop = 1, lastWaveBanner = 0, countUpRaf = null;
+      let wasDashCooling = false, currentDashCdMax = 1.75;
+      function pulseDashBtn(kind) {
+        const btn = document.getElementById('dash-btn');
+        if (!btn) return;
+        if (kind === 'press') {
+          btn.classList.remove('dash-press', 'dash-ripple');
+          void btn.offsetWidth;
+          btn.classList.add('dash-press');
+          if (!REDUCED_MOTION) btn.classList.add('dash-ripple');
+          setTimeout(() => btn.classList.remove('dash-press'), 110);
+          setTimeout(() => btn.classList.remove('dash-ripple'), 360);
+        } else if (kind === 'shake' && !REDUCED_MOTION) {
+          btn.classList.remove('dash-shake');
+          void btn.offsetWidth;
+          btn.classList.add('dash-shake');
+        } else if (kind === 'ready' && !REDUCED_MOTION) {
+          btn.classList.remove('dash-ready-pop');
+          void btn.offsetWidth;
+          btn.classList.add('dash-ready-pop');
+        }
+      }
+      function updateDashBtnUI(cd) {
+        const btn = document.getElementById('dash-btn');
+        const txt = document.getElementById('dash-cd-text');
+        if (!btn) return;
+        const maxCd = (latestState && String(latestState.ch || '').endsWith('-hard')) ? 1.54 : 1.75;
+        currentDashCdMax = Math.max(currentDashCdMax, maxCd, cd || 0);
+        const cooling = (cd || 0) > 0.01;
+        const ratio = cooling ? Math.max(0, Math.min(1, 1 - cd / maxCd)) : 1;
+        btn.style.setProperty('--cd-deg', `${(ratio * 360).toFixed(1)}deg`);
+        btn.classList.toggle('cooling', cooling);
+        if (txt) {
+          if (cooling) { txt.textContent = cd.toFixed(1); txt.style.display = 'block'; }
+          else { txt.style.display = 'none'; }
+        }
+        if (wasDashCooling && !cooling) pulseDashBtn('ready');
+        wasDashCooling = cooling;
+      }
+      function spawnFloatText(x, y, text, color, size, life = 1.0, glow = null) {
+        // Slight offset so overlapping popups stay readable
+        let ox = 0, oy = 0;
+        for (const f of floatTexts) {
+          if (Math.hypot(f.x - x, f.y - y) < 34) {
+            ox += (Math.random() - 0.5) * 34;
+            oy -= 18;
+            break;
+          }
+        }
+        floatTexts.push({
+          x: x + ox, y: y + oy, text, color,
+          size: Math.min(34, Math.max(18, size || 20)),
+          glow: glow || color,
+          life, maxLife: life
+        });
+        while (floatTexts.length > 18) floatTexts.shift();
+      }
       function triggerShake(amount) {
         if (REDUCED_MOTION) return;
         shakeIntensity = Math.min(14, Math.max(shakeIntensity, amount));
@@ -2115,9 +2221,7 @@
           document.getElementById('chip-speed').classList.toggle('show', mySpeedBoost > 0);
           document.getElementById('fill-speed').style.width = `${Math.min(100, (mySpeedBoost / 4.5) * 100)}%`;
           document.getElementById('chip-revive').classList.toggle('show', !!me.reviveReady);
-          const ratio = Math.max(0, Math.min(1, 1 - me.dashCd / 2.0));
-          document.getElementById('dash-cooldown-bar').style.height = `${ratio * 100}%`;
-          document.getElementById('dash-btn').classList.toggle('cooling', me.dashCd > 0);
+          updateDashBtnUI(me.dashCd || 0);
         }
 
         for (const ev of snap.events) {
@@ -2142,7 +2246,15 @@
             });
             while (scorches.length > maxScorches) scorches.shift();
 
-            if (ev.chain && me && Math.hypot(me.x - ev.x, me.y - ev.y) < 560 && !REDUCED_MOTION) hitStopTimer = Math.max(hitStopTimer, 0.045);
+            if (ev.chain && me && Math.hypot(me.x - ev.x, me.y - ev.y) < 560) {
+              if (!REDUCED_MOTION) hitStopTimer = Math.max(hitStopTimer, 0.045);
+              const cVal = Math.max(2, Number(me.combo) || 2);
+              const cColor = cVal >= 5 ? '#fb7185' : (cVal >= 3 ? '#fb923c' : '#fde68a');
+              const cSize = Math.min(34, 24 + (cVal - 2) * 2.5);
+              spawnFloatText(ev.x, ev.y - 26, isEnLang() ? `CHAIN x${cVal}!` : `연쇄 x${cVal}!`, cColor, cSize, 1.08, cColor);
+            } else if (ev.pts && me && Math.hypot(me.x - ev.x, me.y - ev.y) < 480) {
+              spawnFloatText(ev.x, ev.y - 18, `+${Math.floor(ev.pts)}`, '#fde68a', 19, 0.95, '#f59e0b');
+            }
             if (me && Math.hypot(me.x - ev.x, me.y - ev.y) < 680) {
               triggerShake((dtype === 'heavy' ? 7.5 : (dtype === 'fast' ? 4.0 : 5.2)) * (ev.chain ? 1.35 : 1.0));
             }
@@ -2213,11 +2325,11 @@
             if (me && Math.hypot(me.x - ev.x, me.y - ev.y) < 420) { shakeMag = Math.max(shakeMag, dtype === 'heavy' ? 10 : 5); shakeTime = dtype === 'heavy' ? 0.24 : 0.18; }
           } else if (ev.kind === 'nearmiss' && ev.id === myId) {
             beep(660, 920, 0.1, 'sine', 0.08);
-            floatTexts.push({ x: ev.x, y: ev.y - 22, text: isEnLang() ? `GRAZE +${ev.bonus}` : `스침 +${ev.bonus}`, color: '#38bdf8', life: 0.85, maxLife: 0.85 });
+            spawnFloatText(ev.x, ev.y - 24, isEnLang() ? `CLOSE! +${ev.bonus}` : `스침! +${ev.bonus}`, '#22d3ee', 21, 1.0, '#22d3ee');
           } else if (ev.kind === 'emp') {
             beep(880, 140, 0.35, 'sine', 0.11);
             shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 460, color: '#10b981', life: 0.55, maxLife: 0.55 });
-            floatTexts.push({ x: ev.x, y: ev.y - 18, text: `${ev.name} EMP!`, color: '#10b981', life: 0.9, maxLife: 0.9 });
+            spawnFloatText(ev.x, ev.y - 20, `${ev.name} EMP!`, '#34d399', 22, 1.0, '#10b981');
           } else if (ev.kind === 'pickup') {
             if (ev.item === 'shield' || ev.item === 'shieldBonus') {
               beep(620, 980, 0.16, 'triangle', 0.1);
@@ -2382,6 +2494,9 @@
       window.addEventListener('pointercancel', endP);
       function triggerDash() {
         if (!inGame || !predLocal.ready) return;
+        const meNow = latestState && latestState.players ? latestState.players.find(p => p.id === myId) : null;
+        if (meNow && (meNow.dashCd || 0) > 0.05) { pulseDashBtn('shake'); return; }
+        pulseDashBtn('press');
         const inp = getCurrentInput();
         if (Math.hypot(inp.x, inp.y) > 0.1) {
           const ang = Math.atan2(inp.y, inp.x);
@@ -2756,6 +2871,7 @@
             document.getElementById('hud-score').textContent = Math.floor(meSnap.score).toLocaleString();
             document.getElementById('hud-combo').textContent = `x${meSnap.combo}`;
             document.getElementById('hud-wave').textContent = String(meSnap.wave);
+            updateDashBtnUI(meSnap.dashCd || 0);
           }
           if (typeof renderSideRank === 'function') renderSideRank();
         }, 40);
@@ -4213,7 +4329,32 @@
           }
           ctx.restore();
         }
-        for (const f of floatTexts) { ctx.save(); ctx.globalAlpha = f.life / f.maxLife; ctx.fillStyle = f.color; ctx.font = '800 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.restore(); }
+        for (const f of floatTexts) {
+          const age = f.maxLife - f.life;
+          const alpha = Math.min(1, (f.life / f.maxLife) * 1.35);
+          let sc = 1;
+          if (!REDUCED_MOTION && age < 0.12) {
+            const p = age / 0.12;
+            sc = p < 0.55 ? (0.6 + (p / 0.55) * 0.65) : (1.25 - ((p - 0.55) / 0.45) * 0.25);
+          }
+          const fSize = Math.min(34, Math.max(18, f.size || 20));
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.scale(sc, sc);
+          ctx.globalAlpha = alpha;
+          ctx.font = `900 ${Math.round(fSize)}px system-ui, -apple-system, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = 'rgba(2,6,16,0.92)';
+          ctx.strokeText(f.text, 0, 0);
+          ctx.shadowColor = f.glow || f.color;
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, 0, 0);
+          ctx.restore();
+        }
         ctx.restore();
 
         // Light diagonal rain on Rainy Night Plaza (Channel 3 · HARD)
