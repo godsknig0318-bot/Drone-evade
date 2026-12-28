@@ -645,9 +645,9 @@
     }
     #overlay-title .channel-btn.active {
       border-color: #22d3ee;
-      background: rgba(6, 182, 212, 0.2);
+      background: rgba(6, 182, 212, 0.22);
       color: #f0f9ff;
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.25) inset;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.35), 0 0 12px rgba(34, 211, 238, 0.28) inset;
     }
     #overlay-title .channel-btn[data-ch="hard"].active {
       border-color: #f43f5e;
@@ -1072,9 +1072,9 @@
             <div class="lp-field">
               <span class="entry-label">접속 채널 선택</span>
               <div class="channel-list" id="channel-list">
-                <button type="button" class="channel-btn active" data-ch="asia"><span class="ch-name">ASIA</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-asia">0/25</span></span></button>
-                <button type="button" class="channel-btn" data-ch="eu"><span class="ch-name">EUROPE</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-eu">0/25</span></span></button>
-                <button type="button" class="channel-btn" data-ch="na"><span class="ch-name">AMERICAS</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-na">0/25</span></span></button>
+                <button type="button" class="channel-btn active" data-ch="asia"><span class="ch-name">ASIA</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-asia">대기</span></span></button>
+                <button type="button" class="channel-btn" data-ch="eu"><span class="ch-name">EUROPE</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-eu">대기</span></span></button>
+                <button type="button" class="channel-btn" data-ch="na"><span class="ch-name">AMERICAS</span><span class="ch-meta"><span class="ch-dot"></span><span id="ch-cnt-na">대기</span></span></button>
               </div>
               <div class="mode-toggle-row" id="mode-toggle-row">
                 <button type="button" class="mode-btn active" data-mode="normal"><span class="ch-dot"></span><span>NORMAL · x1.0</span></button>
@@ -1823,10 +1823,29 @@
       }
 
       function renderChannelCounts() {
+        const isEn = isEnLang();
+        const isOnline = !!(socket && socket.connected);
         for (const r of ['asia', 'eu', 'na']) {
           const span = document.getElementById(`ch-cnt-${r}`);
+          const btn = span ? span.closest('.channel-btn') : null;
+          const dot = btn ? btn.querySelector('.ch-dot') : null;
           const info = latestChannelCounts[`${r}-${activeMode}`];
-          if (span) span.textContent = info ? `${info.online}/${info.cap}` : '0/25';
+          if (!isOnline || !info) {
+            if (span) span.textContent = isEn ? 'READY' : '대기';
+            if (dot) { dot.style.background = '#94a3b8'; dot.style.boxShadow = 'none'; }
+          } else {
+            const cnt = Number(info.online) || 0;
+            const cap = Number(info.cap) || 25;
+            if (cnt <= 2) {
+              if (span) span.textContent = isEn ? 'OPEN' : '쾌적';
+              if (dot) { dot.style.background = '#34d399'; dot.style.boxShadow = '0 0 6px #34d399'; }
+            } else {
+              if (span) span.textContent = `${cnt}/${cap}`;
+              const busy = cnt >= Math.ceil(cap * 0.6);
+              const col = busy ? '#fbbf24' : '#34d399';
+              if (dot) { dot.style.background = col; dot.style.boxShadow = `0 0 6px ${col}`; }
+            }
+          }
         }
       }
       socket.on('channels', (counts) => {
@@ -2615,6 +2634,7 @@
         const lobVal = document.getElementById('lobby-ping-val');
         const lobChip = document.getElementById('lobby-ping-chip');
         const lobDot = document.getElementById('lobby-ping-dot');
+        if (typeof renderChannelCounts === 'function') renderChannelCounts();
         if (!online && lobVal) {
           lobVal.textContent = isEnLang() ? 'SOLO · OFFLINE' : 'SOLO · 깨우는 중';
           if (lobChip) { lobChip.style.color = '#fbbf24'; lobChip.style.borderColor = '#fbbf24'; }
@@ -4888,6 +4908,7 @@
         setTxt('.channel-btn[data-ch="asia"] .ch-name', t.ch1);
         setTxt('.channel-btn[data-ch="eu"] .ch-name', t.ch2);
         setTxt('.channel-btn[data-ch="na"] .ch-name', t.ch3);
+        if (typeof renderChannelCounts === 'function') renderChannelCounts();
         setTxt('#lbl-today-top', isKo ? '전체 1위' : 'ALL-TIME #1');
         setTxt('#lbl-week-top', isKo ? '주간 1위' : 'WEEK #1');
         const logoTag = document.querySelector('.lobby-logo-svg text:last-of-type');
