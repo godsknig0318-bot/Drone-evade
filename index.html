@@ -998,6 +998,7 @@
       button, .primary-btn, .secondary-btn, .lobby-play-btn { transition: none !important; }
     }
     /* ===== Settings Modal (Dark Neon + Corner Brackets + Touch Sliders) ===== */
+    #overlay-settings { z-index: 50; }
     #overlay-settings .card {
       position: relative;
       width: min(360px, 92vw);
@@ -1403,6 +1404,34 @@
         <button type="button" class="secondary-btn" id="btn-close-locker">닫기</button>
       </div>
     </div>
+
+  <div class="overlay hidden" id="overlay-settings" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="card">
+      <h1 id="settings-title" style="font-size:20px;margin:0 0 4px;text-align:center;">설정</h1>
+      <div class="settings-sec-title" id="settings-audio-heading">[오디오 설정]</div>
+      <div class="settings-audio-group">
+        <div class="ap-row">
+          <span class="ap-label" style="color:#67e8f9;">BGM</span>
+          <span class="ap-val" id="ap-bgm-pct">35%</span>
+          <button type="button" class="ap-toggle" id="ap-bgm-btn">ON</button>
+        </div>
+        <div class="touch-slider-wrap">
+          <input type="range" class="touch-slider" id="ap-bgm-vol" min="0" max="100" step="1" value="35" aria-label="BGM Volume" />
+        </div>
+      </div>
+      <div class="settings-audio-group">
+        <div class="ap-row">
+          <span class="ap-label" id="ap-sfx-label" style="color:#fde68a;">효과음 (SFX)</span>
+          <span class="ap-val" id="ap-sfx-pct">60%</span>
+          <button type="button" class="ap-toggle" id="ap-sfx-btn">ON</button>
+        </div>
+        <div class="touch-slider-wrap">
+          <input type="range" class="touch-slider sfx-slider" id="ap-sfx-vol" min="0" max="100" step="1" value="60" aria-label="SFX Volume" />
+        </div>
+      </div>
+      <button type="button" class="secondary-btn" id="btn-close-settings" style="width:100%;margin-top:6px;">닫기</button>
+    </div>
+  </div>
 
     <div class="overlay hidden" id="overlay-gameover">
       <div class="card">
@@ -5649,33 +5678,6 @@
         <button type="button" class="secondary-btn" id="btn-mock-cancel" style="margin:0;">중도 종료</button>
         <button type="button" class="primary-btn" id="btn-mock-finish" disabled style="opacity:0.5;">완료 지급</button>
       </div>
-    </div>
-  </div>
-  <div class="overlay hidden" id="overlay-settings" role="dialog" aria-modal="true" aria-label="Settings">
-    <div class="card">
-      <h1 id="settings-title" style="font-size:20px;margin:0 0 4px;text-align:center;">설정</h1>
-      <div class="settings-sec-title" id="settings-audio-heading">[오디오 설정]</div>
-      <div class="settings-audio-group">
-        <div class="ap-row">
-          <span class="ap-label" style="color:#67e8f9;">BGM</span>
-          <span class="ap-val" id="ap-bgm-pct">35%</span>
-          <button type="button" class="ap-toggle" id="ap-bgm-btn">ON</button>
-        </div>
-        <div class="touch-slider-wrap">
-          <input type="range" class="touch-slider" id="ap-bgm-vol" min="0" max="100" step="1" value="35" aria-label="BGM Volume" />
-        </div>
-      </div>
-      <div class="settings-audio-group">
-        <div class="ap-row">
-          <span class="ap-label" id="ap-sfx-label" style="color:#fde68a;">효과음 (SFX)</span>
-          <span class="ap-val" id="ap-sfx-pct">60%</span>
-          <button type="button" class="ap-toggle" id="ap-sfx-btn">ON</button>
-        </div>
-        <div class="touch-slider-wrap">
-          <input type="range" class="touch-slider sfx-slider" id="ap-sfx-vol" min="0" max="100" step="1" value="60" aria-label="SFX Volume" />
-        </div>
-      </div>
-      <button type="button" class="secondary-btn" id="btn-close-settings" style="width:100%;margin-top:6px;">닫기</button>
     </div>
   </div>
 </body>
