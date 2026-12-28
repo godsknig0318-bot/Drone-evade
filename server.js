@@ -72,13 +72,13 @@ function getSupabaseHeaders(extra = {}) {
   return headers;
 }
 
-let rankStore = { daily: {}, weekly: {} };
+let rankStore = { weekly: {}, all: { ALL: [] }, daily: {} };
 try {
   if (fs.existsSync(RANK_FILE)) {
     rankStore = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
   }
 } catch {
-  rankStore = { daily: {}, weekly: {} };
+  rankStore = { weekly: {}, all: { ALL: [] }, daily: {} };
 }
 
 let supabaseHasExtraCols = true;
@@ -106,19 +106,39 @@ async function loadRanksFromSupabase() {
       return;
     }
     const rows = await res.json();
-    const next = { daily: {}, weekly: {} };
+    const next = { weekly: {}, all: { ALL: [] }, daily: {} };
+    const allMap = new Map();
+    const mergeAll = (entry) => {
+      const k = entry.clientId ? `cid:${entry.clientId}` : `name:${entry.name}`;
+      const prev = allMap.get(k);
+      if (!prev) {
+        allMap.set(k, { ...entry });
+      } else {
+        if (entry.score > prev.score) { prev.score = entry.score; prev.wave = Math.max(prev.wave, entry.wave); prev.name = entry.name; }
+        if (entry.bestTime > prev.bestTime) prev.bestTime = entry.bestTime;
+        if (entry.title && entry.title !== 'rookie') prev.title = entry.title;
+      }
+    };
     for (const r of rows) {
-      if (r.bucket !== 'daily' && r.bucket !== 'weekly') continue;
-      if (!next[r.bucket][r.period]) next[r.bucket][r.period] = [];
-      next[r.bucket][r.period].push({
+      if (r.bucket !== 'daily' && r.bucket !== 'weekly' && r.bucket !== 'all') continue;
+      const entry = {
         name: r.name,
         score: Number(r.score) || 0,
         wave: Number(r.wave) || 1,
         clientId: r.client_id || '',
         title: sanitizeTitle(r.title || 'rookie'),
         bestTime: Number(r.best_time) || 0
-      });
+      };
+      if (r.bucket === 'all') {
+        mergeAll(entry);
+      } else {
+        if (!next[r.bucket][r.period]) next[r.bucket][r.period] = [];
+        next[r.bucket][r.period].push(entry);
+        // Fold existing daily/weekly history into All-Time so zero past records are lost
+        mergeAll(entry);
+      }
     }
+    next.all.ALL = Array.from(allMap.values()).sort((a, z) => z.score - a.score).slice(0, 500);
     for (const b of ['daily', 'weekly']) {
       for (const k of Object.keys(next[b])) {
         next[b][k].sort((a, z) => z.score - a.score);
@@ -127,7 +147,7 @@ async function loadRanksFromSupabase() {
     }
     rankStore = next;
     io.emit('rankings', getLeaderboards());
-    console.log('Supabase 랭킹 로드 완료');
+    console.log('Supabase 통합 랭킹 동기화 완료');
   } catch (err) {
     console.error('Supabase load failed:', err.message);
   }
@@ -198,7 +218,7 @@ function renameRanksForClient(clientId, newName) {
   const { dailyKey, weeklyKey } = getKstPeriods();
   let changed = false;
 
-  for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
+  for (const [bucket, key] of [['all', 'ALL'], ['weekly', weeklyKey]]) {
     const list = rankStore[bucket][key];
     if (!list || list.length === 0) continue;
     const owned = list.filter(e => e.clientId === clientId && e.name !== safeName);
@@ -260,20 +280,25 @@ function getLeaderboards() {
     title: sanitizeTitle(e.title || 'rookie'),
     bestTime: Number((e.bestTime || 0).toFixed(1))
   });
-  const dList = rankStore.daily[dailyKey] || [];
+  if (!rankStore.all) rankStore.all = { ALL: [] };
+  const aList = rankStore.all.ALL || [];
   const wList = rankStore.weekly[weeklyKey] || [];
-  const daily = [...dList].sort((a, b) => b.score - a.score).slice(0, 100).map(shape);
+  const all = [...aList].sort((a, b) => b.score - a.score).slice(0, 100).map(shape);
   const weekly = [...wList].sort((a, b) => b.score - a.score).slice(0, 100).map(shape);
-  const dailyTime = [...dList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 100).map(shape);
+  const allTime = [...aList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 100).map(shape);
   const weeklyTime = [...wList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)).slice(0, 100).map(shape);
   return {
-    dailyPeriod: dailyKey,
+    allPeriod: 'ALL',
+    dailyPeriod: 'ALL',
     weeklyPeriod: weeklyKey,
-    dailyTotal: dList.length,
+    allTotal: aList.length,
+    dailyTotal: aList.length,
     weeklyTotal: wList.length,
-    daily,
+    all,
+    daily: all,
     weekly,
-    dailyTime,
+    allTime,
+    dailyTime: allTime,
     weeklyTime
   };
 }
@@ -300,12 +325,17 @@ function getMyRankSummary(clientId, name) {
       }
     };
   };
-  const dList = rankStore.daily[dailyKey] || [];
+  if (!rankStore.all) rankStore.all = { ALL: [] };
+  const aList = rankStore.all.ALL || [];
   const wList = rankStore.weekly[weeklyKey] || [];
+  const allObj = findEntry([...aList].sort((a, b) => b.score - a.score));
+  const allTimeObj = findEntry([...aList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0)));
   return {
-    daily: findEntry([...dList].sort((a, b) => b.score - a.score)),
+    all: allObj,
+    daily: allObj,
     weekly: findEntry([...wList].sort((a, b) => b.score - a.score)),
-    dailyTime: findEntry([...dList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0))),
+    allTime: allTimeObj,
+    dailyTime: allTimeObj,
     weeklyTime: findEntry([...wList].filter(e => (e.bestTime || 0) > 0).sort((a, b) => (b.bestTime || 0) - (a.bestTime || 0))),
   };
 }
@@ -315,7 +345,7 @@ function updateRankTitleForClient(clientId, newTitle) {
   const safeTitle = sanitizeTitle(newTitle);
   const { dailyKey, weeklyKey } = getKstPeriods();
   let changed = false;
-  for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
+  for (const [bucket, key] of [['all', 'ALL'], ['weekly', weeklyKey]]) {
     const list = rankStore[bucket][key] || [];
     for (const e of list) {
       if (e.clientId === clientId && e.title !== safeTitle) {
@@ -372,7 +402,7 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
   const { dailyKey, weeklyKey } = getKstPeriods();
   let changed = false;
 
-  for (const [bucket, key] of [['daily', dailyKey], ['weekly', weeklyKey]]) {
+  for (const [bucket, key] of [['all', 'ALL'], ['weekly', weeklyKey]]) {
     if (!rankStore[bucket][key]) rankStore[bucket][key] = [];
     const list = rankStore[bucket][key];
     // Match by clientId first so renaming never creates duplicate ranking rows
@@ -1480,4 +1510,5 @@ io.on('connection', (socket) => {
 server.listen(PORT, () => {
   console.log(`자폭드론 피하기 실시간 서버 실행 중: http://localhost:${PORT} (DB: ${USE_SUPABASE ? 'Supabase' : 'Local JSON'})`);
   loadRanksFromSupabase();
+if (USE_SUPABASE) setInterval(() => loadRanksFromSupabase(), 30000);
 });

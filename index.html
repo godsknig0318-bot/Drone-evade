@@ -800,7 +800,7 @@
         <div class="rank-ch-bar"><strong id="rank-ch-title">ASIA · NORMAL</strong><span id="rank-ch-count">0/25</span></div>
         <div class="rank-tabs">
           <button type="button" class="rank-tab active" data-tab="live">실시간</button>
-          <button type="button" class="rank-tab" data-tab="daily">오늘</button>
+          <button type="button" class="rank-tab" data-tab="daily">전체</button>
           <button type="button" class="rank-tab" data-tab="weekly">이번 주</button>
         </div>
         <div class="rank-list" id="rank-list"></div>
@@ -899,7 +899,7 @@
             <h1 class="sr-only-title">자폭드론 피하기</h1>
 
             <div class="lobby-rank-strip">
-              <span class="rank-chip-item"><span class="rc-ico gold">🏆</span> <span id="lbl-today-top">오늘 1위</span> <strong style="color:#fde68a;" id="home-daily-top">-</strong></span>
+              <span class="rank-chip-item"><span class="rc-ico gold">🏆</span> <span id="lbl-today-top">전체 1위</span> <strong style="color:#fde68a;" id="home-daily-top">-</strong></span>
               <span class="rc-sep">/</span>
               <span class="rank-chip-item"><span class="rc-ico coral">🏆</span> <span id="lbl-week-top">주간 1위</span> <strong style="color:#67e8f9;" id="home-weekly-top">-</strong></span>
             </div>
@@ -1034,7 +1034,7 @@
         <h1>전체 랭킹</h1>
         <p class="subtitle" id="modal-rank-period">KST 기준 실시간 기록</p>
         <div class="modal-rank-tabs">
-          <button type="button" class="modal-rank-tab active" data-mtab="daily">오늘의 랭킹</button>
+          <button type="button" class="modal-rank-tab active" data-mtab="daily">전체 랭킹</button>
           <button type="button" class="modal-rank-tab" data-mtab="weekly">이번 주 랭킹</button>
         </div>
         <div class="modal-rank-modes">
@@ -1597,8 +1597,8 @@
           ? myRankData[key].total
           : list.length;
         document.getElementById('modal-rank-period').textContent = modalRankTab === 'daily'
-          ? (isEnLang() ? `Today (${rankings.dailyPeriod} · KST) · ${modeTxt} · TOP 100` : `오늘(${rankings.dailyPeriod} · KST) · ${modeTxt} · TOP 100`)
-          : (isEnLang() ? `This Week (${rankings.weeklyPeriod} · KST) · ${modeTxt} · TOP 100` : `이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt} · TOP 100`);
+          ? (isEnLang() ? `Global All-Time · ${modeTxt} · TOP 100` : `전 서버 통합 전체 랭킹 · ${modeTxt} · TOP 100`)
+          : (isEnLang() ? `Global This Week (${rankings.weeklyPeriod} · KST) · ${modeTxt} · TOP 100` : `전 서버 통합 이번 주(${rankings.weeklyPeriod} · KST) · ${modeTxt} · TOP 100`);
 
         const myBox = document.getElementById('modal-my-rank');
         const mine = myRankData ? myRankData[key] : null;
@@ -4180,7 +4180,7 @@
           btnLocker: '🎨 장비',
           btnRank: '🏆 랭킹',
           rankTitle: '전체 랭킹',
-          tabDaily: '오늘의 랭킹',
+          tabDaily: '전체 랭킹',
           tabWeekly: '이번 주 랭킹',
           modeScore: '점수 랭킹',
           modeTime: '생존 시간 랭킹',
@@ -4288,7 +4288,7 @@
         setTxt('#chip-revive span', isKo ? '♻ 리스폰 대기' : '♻ Respawn Ready');
         setTxt('#rank-toggle', isKo ? '🏆 순위' : '🏆 Rank');
         setTxt('.rank-tab[data-tab="live"]', isKo ? '실시간' : 'Live');
-        setTxt('.rank-tab[data-tab="daily"]', isKo ? '오늘' : 'Today');
+        setTxt('.rank-tab[data-tab="daily"]', isKo ? '전체' : 'All-Time');
         setTxt('.rank-tab[data-tab="weekly"]', isKo ? '이번 주' : 'Week');
         setTxt('#rank-sub', isKo ? '실시간 서버 연동 중' : 'Live server synced');
         setTxt('#control-hint', t.controlHint);
