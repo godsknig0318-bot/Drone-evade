@@ -997,6 +997,32 @@
       .lobby-play-btn::after, .mode-btn.active[data-mode="hard"], #wave-banner.show, .overlay:not(.hidden) .card, .overlay:not(.hidden) .lobby-shell { animation: none !important; }
       button, .primary-btn, .secondary-btn, .lobby-play-btn { transition: none !important; }
     }
+    #audio-popover {
+      position: fixed;
+      top: calc(56px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 60;
+      width: 210px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(34,211,238,0.48);
+      background: rgba(8,15,28,0.94);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 11.5px;
+      color: #e2e8f0;
+    }
+    #audio-popover.hidden { display: none !important; }
+    .ap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ap-toggle {
+      padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(34,211,238,0.45);
+      background: rgba(14,165,233,0.18); color: #bae6fd; font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    .ap-toggle.off { border-color: rgba(148,163,184,0.3); background: rgba(30,41,59,0.7); color: #94a3b8; }
+    #ap-bgm-vol { width: 100%; accent-color: #22d3ee; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -1069,7 +1095,7 @@
       </div>
       <div class="hud-actions">
         <button class="icon-btn" id="btn-fs" aria-label="전체화면" title="전체화면">⛶</button>
-        <button class="icon-btn" id="btn-mute" aria-label="음소거">🔊</button>
+        <button class="icon-btn" id="btn-hud-audio" aria-label="오디오 설정" title="BGM / SFX">🎚</button><button class="icon-btn" id="btn-mute" aria-label="음소거">🔊</button>
       </div>
     </div>
 
@@ -1138,7 +1164,7 @@
           <div class="lobby-top-actions">
             <span class="lobby-ping-chip" id="lobby-ping-chip"><span class="ping-dot" id="lobby-ping-dot"></span><span id="lobby-ping-val">--ms</span></span>
             <button type="button" class="lang-toggle" id="btn-lang-toggle">KO / EN</button>
-            <button type="button" class="lobby-icon-btn" id="btn-lobby-mute" aria-label="Sound">🔊</button>
+            <button type="button" class="lobby-icon-btn" id="btn-audio-menu" aria-label="Audio Settings" title="BGM / SFX">🎚</button><button type="button" class="lobby-icon-btn" id="btn-lobby-mute" aria-label="Sound">🔊</button>
           </div>
         </div>
 
@@ -1775,17 +1801,155 @@
         return a + diff * t;
       }
 
-      // Web Audio SFX
-      let audioCtx = null, muted = false;
+      // Web Audio SFX + 3-Track BGM Manager (0.6s Crossfade, 0.45x Ducking, localStorage, Autoplay Unlock)
+      let audioCtx = null;
+      let bgmMuted = false, sfxMuted = false, bgmVolScale = 1.0, muted = false;
+      try {
+        bgmMuted = localStorage.getItem('drone_bgm_muted') === '1';
+        sfxMuted = localStorage.getItem('drone_sfx_muted') === '1';
+        const savedV = parseFloat(localStorage.getItem('drone_bgm_vol'));
+        if (Number.isFinite(savedV) && savedV >= 0 && savedV <= 1) bgmVolScale = savedV;
+        muted = bgmMuted && sfxMuted;
+      } catch {}
+
+      const BGM_TRACKS = {
+        lobby:  { src: '/audio/bgm-lobby.mp3',  vol: 0.32 },
+        normal: { src: '/audio/bgm-normal.mp3', vol: 0.35 },
+        hard:   { src: '/audio/bgm-hard.mp3',   vol: 0.38 }
+      };
+      const bgmEls = {};
+      const bgmFades = new Map();
+      let activeBgmKey = 'lobby';
+      let desiredBgmKey = 'lobby';
+      let bgmDucked = false;
+      let audioUnlocked = false;
+
+      function getBgmEl(key) {
+        if (!BGM_TRACKS[key]) return null;
+        if (!bgmEls[key]) {
+          try {
+            const a = new Audio(BGM_TRACKS[key].src);
+            a.loop = true;
+            a.preload = 'auto';
+            a.volume = 0;
+            bgmEls[key] = a;
+          } catch {
+            return null;
+          }
+        }
+        return bgmEls[key];
+      }
+
+      function bgmTargetVol(key) {
+        const spec = BGM_TRACKS[key];
+        if (!spec || muted || bgmMuted || document.hidden) return 0;
+        return Math.max(0, Math.min(1, spec.vol * bgmVolScale * (bgmDucked ? 0.45 : 1.0)));
+      }
+
+      function fadeAudioEl(el, toVol, ms = 600, pauseOnZero = false) {
+        if (!el) return;
+        const prev = bgmFades.get(el);
+        if (prev) cancelAnimationFrame(prev);
+        const fromVol = Number.isFinite(el.volume) ? el.volume : 0;
+        const start = performance.now();
+        const step = (now) => {
+          const t = Math.min(1, (now - start) / Math.max(1, ms));
+          const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          try { el.volume = Math.max(0, Math.min(1, fromVol + (toVol - fromVol) * eased)); } catch {}
+          if (t < 1) {
+            bgmFades.set(el, requestAnimationFrame(step));
+          } else {
+            bgmFades.delete(el);
+            if (pauseOnZero && toVol <= 0.001) {
+              try { el.pause(); } catch {}
+            }
+          }
+        };
+        bgmFades.set(el, requestAnimationFrame(step));
+      }
+
+      function playBgm(key, duck = false) {
+        if (!BGM_TRACKS[key]) return;
+        desiredBgmKey = key;
+        bgmDucked = !!duck;
+        const targetEl = getBgmEl(key);
+        // Fade out all other tracks
+        for (const [k, el] of Object.entries(bgmEls)) {
+          if (k !== key && el && !el.paused) fadeAudioEl(el, 0, 600, true);
+        }
+        activeBgmKey = key;
+        if (!targetEl) return;
+        const tv = bgmTargetVol(key);
+        if (muted || bgmMuted || document.hidden) {
+          fadeAudioEl(targetEl, 0, 260, true);
+          return;
+        }
+        if (audioUnlocked) {
+          const p = targetEl.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+          fadeAudioEl(targetEl, tv, 600, false);
+        }
+      }
+
+      function setBgmDuck(duck) {
+        bgmDucked = !!duck;
+        const el = bgmEls[activeBgmKey];
+        if (el && !el.paused) fadeAudioEl(el, bgmTargetVol(activeBgmKey), 420, false);
+      }
+
+      function syncAudioUi() {
+        const mIcon = (muted || (bgmMuted && sfxMuted)) ? '🔇' : '🔊';
+        const hm = document.getElementById('btn-mute');
+        const lm = document.getElementById('btn-lobby-mute');
+        if (hm) hm.textContent = mIcon;
+        if (lm) lm.textContent = mIcon;
+        const bb = document.getElementById('ap-bgm-btn');
+        const sb = document.getElementById('ap-sfx-btn');
+        const sl = document.getElementById('ap-bgm-vol');
+        if (bb) { bb.textContent = bgmMuted || muted ? 'OFF' : 'ON'; bb.classList.toggle('off', bgmMuted || muted); }
+        if (sb) { sb.textContent = sfxMuted || muted ? 'OFF' : 'ON'; sb.classList.toggle('off', sfxMuted || muted); }
+        if (sl) sl.value = String(Math.round(bgmVolScale * 100));
+        try {
+          localStorage.setItem('drone_bgm_muted', bgmMuted ? '1' : '0');
+          localStorage.setItem('drone_sfx_muted', sfxMuted ? '1' : '0');
+          localStorage.setItem('drone_bgm_vol', String(bgmVolScale));
+        } catch {}
+      }
+
       const ensureAudio = () => {
         if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        if (!audioUnlocked) {
+          audioUnlocked = true;
+          playBgm(desiredBgmKey || 'lobby', bgmDucked);
+        }
       };
+
+      for (const evt of ['pointerdown', 'touchstart', 'click', 'keydown']) {
+        window.addEventListener(evt, () => ensureAudio(), { passive: true });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        const el = bgmEls[activeBgmKey];
+        if (!el) return;
+        if (document.hidden) {
+          try { el.pause(); } catch {}
+        } else if (audioUnlocked && !muted && !bgmMuted) {
+          try {
+            el.volume = 0;
+            const p = el.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+            fadeAudioEl(el, bgmTargetVol(activeBgmKey), 450, false);
+          } catch {}
+        }
+      });
+
       const beep = (f1, f2, dur, type = 'sine', vol = 0.08) => {
-        if (muted || !audioCtx) return;
+        if (muted || sfxMuted || !audioCtx) return;
+        const scaledVol = vol * 0.82; // Balanced cleanly with BGM
         const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
         o.type = type; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
-        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        g.gain.setValueAtTime(scaledVol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
         o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + dur);
       };
 
@@ -2424,6 +2588,7 @@
             } else {
               goalEl.style.display = 'none';
             }
+            setBgmDuck(true);
             document.getElementById('overlay-gameover').classList.remove('hidden');
           }
         }
@@ -2642,6 +2807,7 @@
             ? (isEnLang() ? 'Join Multiplayer' : '같은 채널 재합류 (멀티)')
             : (isEnLang() ? 'Play Again (SOLO)' : '다시 연습하기 (SOLO)');
         }
+        setBgmDuck(true);
         document.getElementById('overlay-gameover').classList.remove('hidden');
       }
 
@@ -2705,6 +2871,7 @@
         predLocal.x = me.x; predLocal.y = me.y; predLocal.vx = 0; predLocal.vy = 0; predLocal.angle = me.angle; predLocal.ready = true;
         inGame = true;
         updateLobbyNetStatus();
+        playBgm(isHard ? 'hard' : 'normal', false);
 
         const dt = 0.04; // 25Hz
         soloLoopId = setInterval(() => {
@@ -2913,6 +3080,7 @@
             localStorage.setItem('drone_client_id', clientId);
           }
         } catch {}
+        playBgm(activeMode === 'hard' ? 'hard' : 'normal', false);
         socket.emit('join', { channelId: activeChannelId, name, clientId, skin: profile.skin, trail: profile.trail, title: profile.title });
       };
       document.getElementById('btn-start').addEventListener('click', joinChannel);
@@ -2922,11 +3090,62 @@
         else if (socket && socket.connected) socket.emit('leave');
         updateLobbyNetStatus();
         document.getElementById('overlay-gameover').classList.add('hidden');
+        playBgm('lobby', false);
         document.getElementById('overlay-title').classList.remove('hidden');
         document.getElementById('rank-widget').style.display = 'none';
         document.getElementById('chat-widget').style.display = 'none';
       });
-      document.getElementById('btn-mute').addEventListener('click', () => { ensureAudio(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; });
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        ensureAudio();
+        muted = !muted;
+        if (!muted && bgmMuted && sfxMuted) { bgmMuted = false; sfxMuted = false; }
+        playBgm(desiredBgmKey || 'lobby', bgmDucked);
+        syncAudioUi();
+      });
+      const audioPop = document.getElementById('audio-popover');
+      const toggleAudioPop = (e) => {
+        e.stopPropagation();
+        ensureAudio();
+        if (audioPop) audioPop.classList.toggle('hidden');
+      };
+      const bam = document.getElementById('btn-audio-menu');
+      const bha = document.getElementById('btn-hud-audio');
+      if (bam) bam.addEventListener('click', toggleAudioPop);
+      if (bha) bha.addEventListener('click', toggleAudioPop);
+      document.addEventListener('click', (e) => {
+        if (audioPop && !audioPop.classList.contains('hidden') && !audioPop.contains(e.target) && e.target !== bam && e.target !== bha) {
+          audioPop.classList.add('hidden');
+        }
+      });
+      const apBgmBtn = document.getElementById('ap-bgm-btn');
+      const apSfxBtn = document.getElementById('ap-sfx-btn');
+      const apBgmVol = document.getElementById('ap-bgm-vol');
+      if (apBgmBtn) apBgmBtn.addEventListener('click', () => {
+        ensureAudio();
+        bgmMuted = !bgmMuted;
+        if (!bgmMuted) muted = false;
+        playBgm(desiredBgmKey || 'lobby', bgmDucked);
+        syncAudioUi();
+      });
+      if (apSfxBtn) apSfxBtn.addEventListener('click', () => {
+        ensureAudio();
+        sfxMuted = !sfxMuted;
+        if (!sfxMuted) muted = false;
+        syncAudioUi();
+      });
+      if (apBgmVol) apBgmVol.addEventListener('input', () => {
+        ensureAudio();
+        bgmVolScale = Math.max(0, Math.min(1, Number(apBgmVol.value) / 100));
+        if (bgmVolScale > 0 && bgmMuted) bgmMuted = false;
+        if (!bgmMuted) muted = false;
+        const el = bgmEls[activeBgmKey];
+        if (el) {
+          if (el.paused) playBgm(activeBgmKey, bgmDucked);
+          else fadeAudioEl(el, bgmTargetVol(activeBgmKey), 120, false);
+        }
+        syncAudioUi();
+      });
+      syncAudioUi();
       const btnFs = document.getElementById('btn-fs');
       const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
       if ((!fsSupported || HIDE_FULLSCREEN_BTN) && btnFs) btnFs.style.display = 'none';
@@ -5361,6 +5580,11 @@
         <button type="button" class="primary-btn" id="btn-mock-finish" disabled style="opacity:0.5;">완료 지급</button>
       </div>
     </div>
+  </div>
+  <div id="audio-popover" class="hidden" role="dialog" aria-label="Audio Settings">
+    <div class="ap-row"><span style="font-weight:800;color:#67e8f9;">BGM</span><button type="button" class="ap-toggle" id="ap-bgm-btn">ON</button></div>
+    <input type="range" id="ap-bgm-vol" min="0" max="100" step="5" value="100" aria-label="BGM Volume" />
+    <div class="ap-row"><span style="font-weight:800;color:#fde68a;">SFX</span><button type="button" class="ap-toggle" id="ap-sfx-btn">ON</button></div>
   </div>
 </body>
 </html>
