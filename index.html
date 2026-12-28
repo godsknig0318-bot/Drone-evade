@@ -1425,7 +1425,7 @@
     (() => {
       const WORLD_W = 1920, WORLD_H = 1280;
       const HIDE_FULLSCREEN_BTN = false || /[?&]hideFullscreen=1/i.test(window.location.search);
-      const SHOW_BOT_TAG = true;
+      const SHOW_BOT_TAG = false;
       let soloMode = false;
       let soloLoopId = null;
       let soloState = null;
@@ -4495,7 +4495,7 @@
             ctx.fillText(locTitle(titleObj), px, py - 33);
             ctx.shadowBlur = 0;
             const dispName = (p.isBot && SHOW_BOT_TAG) ? `[AI] ${p.name}` : p.name;
-            ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : (p.isBot ? 'rgba(148,210,235,0.9)' : 'rgba(226,232,240,0.85)');
+            ctx.font = '600 10px sans-serif'; ctx.fillStyle = isMe ? '#38bdf8' : 'rgba(226,232,240,0.85)';
             ctx.fillText(dispName, px, py - 22);
             ctx.restore();
           }
