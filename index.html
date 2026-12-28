@@ -1049,6 +1049,72 @@
     }
     .touch-slider.sfx-slider::-webkit-slider-thumb { background: #fbbf24; border-color: #fef3c7; box-shadow: 0 0 10px rgba(251,191,36,0.6); }
     .touch-slider.sfx-slider::-moz-range-thumb { background: #fbbf24; border-color: #fef3c7; box-shadow: 0 0 10px rgba(251,191,36,0.6); }
+    /* ===== Mobile Landscape Anti-Overflow Fix (320px~559px tall) ===== */
+    @media (orientation: landscape) and (max-height: 559px) {
+      #overlay-title {
+        padding: calc(3px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) !important;
+      }
+      .lobby-shell {
+        max-width: 100% !important;
+        padding: 2px 4px !important;
+        gap: 2px;
+      }
+      .lobby-topbar { gap: 6px; min-height: 30px; }
+      .lobby-stage {
+        grid-template-columns: minmax(140px, 0.84fr) minmax(80px, 0.95fr) minmax(238px, 312px) !important;
+        gap: 6px !important;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .lobby-panel {
+        padding: 6px 8px 6px !important;
+        gap: 4px !important;
+        max-height: calc(100dvh - 42px) !important;
+        max-height: calc(100vh - 42px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(56,189,248,0.4) transparent;
+      }
+      .lp-field { gap: 2px !important; }
+      #overlay-title .entry-label { font-size: 8.5px !important; line-height: 1.05; }
+      #overlay-title .nick-input { padding: 4px 8px !important; font-size: 11px !important; }
+      #overlay-title .channel-list { gap: 4px !important; }
+      #overlay-title .channel-btn { padding: 4px 2px !important; }
+      #overlay-title .ch-name { font-size: 9.5px !important; }
+      #overlay-title .ch-meta { font-size: 8.5px !important; }
+      .mode-row { gap: 4px !important; margin-top: 2px !important; }
+      .mode-btn { padding: 4px 4px !important; font-size: 9.5px !important; }
+      #overlay-title .lobby-ticket { padding: 4px 6px !important; gap: 3px !important; }
+      .ticket-main { gap: 6px !important; }
+      .ticket-icon { width: 22px !important; height: 22px !important; }
+      .ticket-icon svg { width: 13px !important; height: 13px !important; }
+      #overlay-title .revive-title { font-size: 10px !important; }
+      #overlay-title .revive-desc { display: none !important; }
+      #overlay-title .revive-btn, .revive-scrap-btn { padding: 3px 6px !important; font-size: 9.5px !important; }
+      #overlay-title .revive-msg { display: none !important; }
+      .lobby-play-btn { padding: 6px 10px !important; }
+      .play-main { font-size: 15px !important; }
+      .play-sub { font-size: 7.5px !important; margin-top: 1px !important; }
+      .play-chev { font-size: 16px !important; }
+      #overlay-title .lobby-sub-btns { gap: 4px !important; }
+      #overlay-title .lobby-sub-btns .home-rank-btn { padding: 4px 2px !important; font-size: 9.5px !important; }
+      .lobby-top-actions { gap: 4px !important; }
+      #overlay-title .lang-toggle { padding: 3px 8px !important; font-size: 10px !important; }
+      .lobby-icon-btn { width: 28px !important; height: 28px !important; font-size: 13px !important; }
+      .lobby-ping-chip { padding: 3px 6px !important; font-size: 9.5px !important; }
+      /* In-game mobile landscape dash button stays inside safe viewport */
+      #bottom-controls {
+        padding-left: calc(10px + env(safe-area-inset-left));
+        padding-right: calc(10px + env(safe-area-inset-right));
+        padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      }
+      #dash-btn {
+        width: clamp(64px, 18vmin, 86px) !important;
+        height: clamp(64px, 18vmin, 86px) !important;
+        font-size: 12px !important;
+      }
+    }
   </style>
 </head>
 <body>
