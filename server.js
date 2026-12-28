@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const app = express();
@@ -701,6 +702,108 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null, depth = 
   }
 }
 
+
+// --- Anti-Cheat: Server Session Validation, Sanity Caps & Rate Limits ---
+const submittedSessions = new Set();
+const rateLimitBuckets = new Map(); // key -> { lastAt, hits: number[] }
+
+function markSessionSubmitted(sessionId) {
+  if (!sessionId) return false;
+  if (submittedSessions.has(sessionId)) return false;
+  submittedSessions.add(sessionId);
+  if (submittedSessions.size > 5000) {
+    const oldest = submittedSessions.values().next().value;
+    submittedSessions.delete(oldest);
+  }
+  return true;
+}
+
+function checkRateLimit(key, minIntervalMs, maxPerMin) {
+  const now = Date.now();
+  let b = rateLimitBuckets.get(key);
+  if (!b) {
+    b = { lastAt: 0, hits: [] };
+    rateLimitBuckets.set(key, b);
+  }
+  if (minIntervalMs > 0 && now - b.lastAt < minIntervalMs) {
+    return false;
+  }
+  b.hits = b.hits.filter(ts => now - ts < 60000);
+  if (maxPerMin > 0 && b.hits.length >= maxPerMin) {
+    return false;
+  }
+  b.lastAt = now;
+  b.hits.push(now);
+  if (rateLimitBuckets.size > 4000) {
+    const oldestKey = rateLimitBuckets.keys().next().value;
+    rateLimitBuckets.delete(oldestKey);
+  }
+  return true;
+}
+
+function getClientIp(socket) {
+  const fwd = socket && socket.handshake && socket.handshake.headers && socket.handshake.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return (socket && socket.handshake && socket.handshake.address) || 'unknown';
+}
+
+function validateRunStats(p, ch) {
+  const chId = String((ch && ch.id) || '');
+  const isHard = chId.endsWith('-hard') || chId === 'hard';
+  const isNormal = chId.endsWith('-normal') || chId === 'normal';
+  if (!isHard && !isNormal) {
+    return { ok: false, reason: `invalid_mode:${chId}` };
+  }
+  const sessionId = p.sessionId || '';
+  if (!sessionId || submittedSessions.has(sessionId)) {
+    return { ok: false, reason: `duplicate_or_missing_session:${sessionId}` };
+  }
+  const startedAt = Number(p.startedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) {
+    return { ok: false, reason: 'invalid_started_at' };
+  }
+  const serverElapsed = Math.max(0, (Date.now() - startedAt) / 1000);
+  const clientElapsed = Number(p.elapsed || 0);
+  const rawScore = Number(p.score || 0);
+  const wave = Number(p.wave || 1);
+  const kills = Number(p.kills || 0);
+  const nearMisses = Number(p.nearMisses || 0);
+  const itemsPicked = Number(p.itemsPicked || 0);
+
+  for (const [k, v] of [['elapsed', clientElapsed], ['score', rawScore], ['wave', wave], ['kills', kills], ['nearMisses', nearMisses], ['itemsPicked', itemsPicked]]) {
+    if (!Number.isFinite(v) || v < 0) return { ok: false, reason: `invalid_number:${k}=${v}` };
+  }
+  if (clientElapsed > serverElapsed + 2.0) {
+    return { ok: false, reason: `time_mismatch:client=${clientElapsed.toFixed(2)}>server=${serverElapsed.toFixed(2)}+2` };
+  }
+
+  const modeMult = isHard ? 1.3 : 1.0;
+  // Generous physical upper bounds to prevent false positives on skilled/lucky chain runs
+  const maxKills = Math.max(12, Math.ceil(serverElapsed * 6));
+  const maxNearMiss = Math.max(10, Math.ceil(serverElapsed * 5));
+  const maxWave = Math.max(3, Math.floor(serverElapsed / 4) + 3);
+  const maxScore = Math.max(600, Math.ceil((serverElapsed * 45 + kills * 220 + nearMisses * 60 + itemsPicked * 80) * modeMult * 2.5));
+
+  if (kills > maxKills) return { ok: false, reason: `kills_cap:${kills}>${maxKills}` };
+  if (nearMisses > maxNearMiss) return { ok: false, reason: `nearmiss_cap:${nearMisses}>${maxNearMiss}` };
+  if (wave > maxWave) return { ok: false, reason: `wave_cap:${wave}>${maxWave}` };
+  if (rawScore > maxScore) return { ok: false, reason: `score_cap:${Math.floor(rawScore)}>${maxScore}` };
+
+  const safeScore = Math.floor(rawScore);
+  const safeTime = Number(Math.min(clientElapsed, serverElapsed).toFixed(1));
+  const earnedScrap = Math.max(0, Math.floor(safeScore / 100) + Math.floor(kills) * 2 + Math.floor(itemsPicked) * 5);
+  return {
+    ok: true,
+    sessionId,
+    serverElapsed,
+    safeTime,
+    safeScore,
+    safeWave: Math.floor(wave),
+    safeKills: Math.floor(kills),
+    earnedScrap
+  };
+}
+
 function damagePlayer(ch, p) {
   if (!p.alive || p.invulnTime > 0) return;
   if (p.shield > 0) {
@@ -734,7 +837,20 @@ function damagePlayer(ch, p) {
 function killPlayer(ch, p) {
   if (!p.alive) return;
   p.alive = false;
-  recordScore(p.name, p.score, p.wave, p.clientId || '', p.title || 'rookie', p.elapsed || 0);
+  const check = validateRunStats(p, ch);
+  let verifiedScrap = 0;
+  let finalScore = Math.floor(p.score || 0);
+  let finalTime = p.elapsed || 0;
+  if (!check.ok) {
+    console.warn(`[ANTI_CHEAT] rejected run user=${p.name} cid=${p.clientId || 'none'} ch=${ch.id} reason=${check.reason}`);
+    finalScore = 0;
+  } else {
+    markSessionSubmitted(check.sessionId);
+    verifiedScrap = check.earnedScrap;
+    finalScore = check.safeScore;
+    finalTime = check.safeTime;
+    recordScore(p.name, check.safeScore, check.safeWave, p.clientId || '', p.title || 'rookie', check.safeTime);
+  }
   const lb = getLeaderboards();
   const safeName = String(p.name || '조종사').trim().slice(0, 10) || '조종사';
   const dIdx = lb.daily.findIndex(e => e.name === safeName);
@@ -746,7 +862,8 @@ function killPlayer(ch, p) {
     channelId: ch.id,
     x: p.x,
     y: p.y,
-    score: Math.floor(p.score),
+    score: finalScore,
+    earnedScrap: verifiedScrap,
     wave: p.wave,
     kills: p.kills,
     heavyKills: p.heavyKills || 0,
@@ -758,7 +875,7 @@ function killPlayer(ch, p) {
     nearMisses: p.nearMisses || 0,
     dailyRank: dIdx >= 0 ? dIdx + 1 : 0,
     weeklyRank: wIdx >= 0 ? wIdx + 1 : 0,
-    time: p.elapsed
+    time: finalTime
   });
 }
 
@@ -1082,10 +1199,16 @@ io.on('connection', (socket) => {
   socket.emit('rankings', getLeaderboards());
 
   socket.on('rank:getMine', (payload = {}) => {
+    if (!checkRateLimit(`mine:${socket.id}`, 800, 30)) return;
     socket.emit('myRank', getMyRankSummary(payload.clientId, payload.name));
   });
 
   socket.on('rename', (payload = {}) => {
+    const ip = getClientIp(socket);
+    if (!checkRateLimit(`rename:${socket.id}`, 2000, 10) || !checkRateLimit(`rename_ip:${ip}`, 0, 20)) {
+      console.warn(`[ANTI_CHEAT] rate_limit rename ip=${ip} socket=${socket.id}`);
+      return;
+    }
     const safeCid = sanitizeClientId(payload.clientId);
     const safeName = filterBadWords(String(payload.name || 'Pilot').trim().slice(0, 10)) || 'Pilot';
     if (!safeCid || !safeName) return;
@@ -1093,6 +1216,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('join', (payload = {}) => {
+    const ip = getClientIp(socket);
+    if (!checkRateLimit(`join:${socket.id}`, 500, 15) || !checkRateLimit(`join_ip:${ip}`, 0, 40)) {
+      console.warn(`[ANTI_CHEAT] rate_limit join ip=${ip} socket=${socket.id}`);
+      return;
+    }
     const ch = getOrCreateChannel(payload.channelId);
     if (ch.players.size >= ch.cap) {
       socket.emit('joinError', { message: '채널이 가득 찼습니다.' });
@@ -1119,6 +1247,8 @@ io.on('connection', (socket) => {
       id: socket.id,
       name: safeName,
       clientId,
+      sessionId: crypto.randomBytes(12).toString('hex'),
+      startedAt: Date.now(),
       color,
       skin: sanitizeSkin(payload.skin),
       trail: sanitizeTrail(payload.trail),
@@ -1197,7 +1327,12 @@ io.on('connection', (socket) => {
   socket.on('chat', (payload = {}) => {
     if (!currentChId) return;
     const now = Date.now();
-    if (now - lastChatAt < 900) return;
+    const ip = getClientIp(socket);
+    if (now - lastChatAt < 900 || !checkRateLimit(`chat_ip:${ip}`, 0, 25)) {
+      if (!checkRateLimit(`chat_warn:${ip}`, 5000, 5)) return;
+      console.warn(`[ANTI_CHEAT] rate_limit chat ip=${ip} socket=${socket.id}`);
+      return;
+    }
     const ch = channels.get(currentChId);
     if (!ch) return;
     const p = ch.players.get(socket.id);
@@ -1219,6 +1354,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('revivePass:buyWithScrap', (payload = {}) => {
+    if (!checkRateLimit(`buyScrap:${socket.id}`, 1500, 12)) {
+      console.warn(`[ANTI_CHEAT] rate_limit buyWithScrap ip=${getClientIp(socket)} socket=${socket.id}`);
+      return;
+    }
     const safeId = sanitizeClientId(payload.clientId);
     if (!safeId) {
       socket.emit('revivePass:adError', { message: '사용자 식별자를 확인할 수 없습니다.' });

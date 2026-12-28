@@ -1951,7 +1951,7 @@
             hideRespawnBanner();
             beep(250, 65, 0.5, 'sawtooth', 0.12);
             inGame = false;
-            const earnedScrap = Math.max(0, Math.floor((ev.score || 0) / 100) + (ev.kills || 0) * 2 + (ev.itemsPicked || 0) * 5);
+            const earnedScrap = (typeof ev.earnedScrap === 'number' && isFinite(ev.earnedScrap) && ev.earnedScrap >= 0) ? Math.floor(ev.earnedScrap) : Math.max(0, Math.floor((ev.score || 0) / 100) + (ev.kills || 0) * 2 + (ev.itemsPicked || 0) * 5);
             profile.scrap += earnedScrap;
             profile.stats.games += 1;
             profile.stats.totalKills += ev.kills || 0;
