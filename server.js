@@ -87,6 +87,72 @@ try {
 
 let supabaseHasExtraCols = true;
 
+function dedupeRankList(entries) {
+  const sorted = [...entries].sort((a, b) => {
+    const scoreDiff = (b.score || 0) - (a.score || 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    const cidDiff = (b.clientId ? 1 : 0) - (a.clientId ? 1 : 0);
+    if (cidDiff !== 0) return cidDiff;
+    return (b.bestTime || 0) - (a.bestTime || 0);
+  });
+  const out = [];
+  const byCid = new Map();
+  const byNameScore = new Map();
+  const byName = new Map();
+  const mergeInto = (target, srcEntry) => {
+    if ((srcEntry.score || 0) > (target.score || 0)) {
+      target.score = Math.floor(srcEntry.score || 0);
+      target.name = srcEntry.name || target.name;
+    }
+    target.wave = Math.max(target.wave || 1, srcEntry.wave || 1);
+    target.bestTime = Math.max(target.bestTime || 0, srcEntry.bestTime || 0);
+    if (!target.clientId && srcEntry.clientId) target.clientId = srcEntry.clientId;
+    if ((!target.title || target.title === 'rookie') && srcEntry.title && srcEntry.title !== 'rookie') {
+      target.title = srcEntry.title;
+    }
+  };
+  for (const raw of sorted) {
+    const entry = {
+      name: String(raw.name || '조종사').trim().slice(0, 10) || '조종사',
+      score: Math.floor(Number(raw.score) || 0),
+      wave: Number(raw.wave) || 1,
+      clientId: raw.clientId || '',
+      title: sanitizeTitle(raw.title || 'rookie'),
+      bestTime: Number(raw.bestTime) || 0
+    };
+    const nsKey = `${entry.name.toLowerCase()}|${entry.score}`;
+    const nameKey = entry.name.toLowerCase();
+    // 1) Same clientId
+    if (entry.clientId && byCid.has(entry.clientId)) {
+      mergeInto(byCid.get(entry.clientId), entry);
+      continue;
+    }
+    // 2) Same player name + identical score (blocks duplicate rows with missing/mismatched clientId)
+    if (byNameScore.has(nsKey)) {
+      const target = byNameScore.get(nsKey);
+      mergeInto(target, entry);
+      if (target.clientId && !byCid.has(target.clientId)) byCid.set(target.clientId, target);
+      continue;
+    }
+    // 3) Same player name where at least one row lacks clientId (legacy merge)
+    if (byName.has(nameKey)) {
+      const target = byName.get(nameKey);
+      if (!target.clientId || !entry.clientId) {
+        mergeInto(target, entry);
+        if (target.clientId && !byCid.has(target.clientId)) byCid.set(target.clientId, target);
+        byNameScore.set(`${target.name.toLowerCase()}|${target.score}`, target);
+        continue;
+      }
+    }
+    out.push(entry);
+    if (entry.clientId) byCid.set(entry.clientId, entry);
+    byNameScore.set(nsKey, entry);
+    if (!byName.has(nameKey)) byName.set(nameKey, entry);
+  }
+  out.sort((a, b) => (b.score || 0) - (a.score || 0));
+  return out;
+}
+
 async function loadRanksFromSupabase() {
   if (!USE_SUPABASE) return;
   try {
@@ -111,42 +177,27 @@ async function loadRanksFromSupabase() {
     }
     const rows = await res.json();
     const next = { weekly: {}, all: { ALL: [] }, daily: {} };
-    const allMap = new Map();
-    const mergeAll = (entry) => {
-      const k = entry.clientId ? `cid:${entry.clientId}` : `name:${entry.name}`;
-      const prev = allMap.get(k);
-      if (!prev) {
-        allMap.set(k, { ...entry });
-      } else {
-        if (entry.score > prev.score) { prev.score = entry.score; prev.wave = Math.max(prev.wave, entry.wave); prev.name = entry.name; }
-        if (entry.bestTime > prev.bestTime) prev.bestTime = entry.bestTime;
-        if (entry.title && entry.title !== 'rookie') prev.title = entry.title;
-      }
-    };
+    const allEntries = [];
     for (const r of rows) {
       if (r.bucket !== 'daily' && r.bucket !== 'weekly' && r.bucket !== 'all') continue;
       const entry = {
-        name: r.name,
-        score: Number(r.score) || 0,
+        name: String(r.name || '조종사').trim().slice(0, 10) || '조종사',
+        score: Math.floor(Number(r.score) || 0),
         wave: Number(r.wave) || 1,
         clientId: r.client_id || '',
         title: sanitizeTitle(r.title || 'rookie'),
         bestTime: Number(r.best_time) || 0
       };
-      if (r.bucket === 'all') {
-        mergeAll(entry);
-      } else {
+      allEntries.push(entry);
+      if (r.bucket !== 'all') {
         if (!next[r.bucket][r.period]) next[r.bucket][r.period] = [];
-        next[r.bucket][r.period].push(entry);
-        // Fold existing daily/weekly history into All-Time so zero past records are lost
-        mergeAll(entry);
+        next[r.bucket][r.period].push({ ...entry });
       }
     }
-    next.all.ALL = Array.from(allMap.values()).sort((a, z) => z.score - a.score).slice(0, 500);
+    next.all.ALL = dedupeRankList(allEntries).slice(0, 500);
     for (const b of ['daily', 'weekly']) {
       for (const k of Object.keys(next[b])) {
-        next[b][k].sort((a, z) => z.score - a.score);
-        next[b][k] = next[b][k].slice(0, 500);
+        next[b][k] = dedupeRankList(next[b][k]).slice(0, 500);
       }
     }
     rankStore = next;
@@ -455,13 +506,16 @@ function recordScore(name, score, wave, clientId = '', title = 'rookie', elapsed
       if (rowDirty) {
         upsertRankToSupabase(bucket, key, existing.name, existing.score, existing.wave, existing.clientId || clientId, existing.title || safeTitle, existing.bestTime || 0);
       }
-    } else if (!existingByName || !existingByName.clientId || !clientId || existingByName.clientId === clientId) {
-      list.push({ name: safeName, score: finalScore, wave, clientId, title: safeTitle, bestTime: finalTime });
-      changed = true;
-      upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId, safeTitle, finalTime);
+    } else {
+      const dupSameNameScore = list.find(e => String(e.name || '').toLowerCase() === safeName.toLowerCase() && Math.floor(e.score || 0) === finalScore);
+      const canInsert = !dupSameNameScore && (!existingByName || !existingByName.clientId || !clientId || existingByName.clientId === clientId);
+      if (canInsert) {
+        list.push({ name: safeName, score: finalScore, wave, clientId, title: safeTitle, bestTime: finalTime });
+        changed = true;
+        upsertRankToSupabase(bucket, key, safeName, finalScore, wave, clientId, safeTitle, finalTime);
+      }
     }
-    list.sort((a, b) => b.score - a.score);
-    rankStore[bucket][key] = list.slice(0, 500);
+    rankStore[bucket][key] = dedupeRankList(list).slice(0, 500);
   }
 
   if (changed) {
