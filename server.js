@@ -49,14 +49,18 @@ const DATA_DIR = path.join(__dirname, 'data');
 const RANK_FILE = path.join(DATA_DIR, 'rankings.json');
 
 function getKstPeriods() {
-  const now = new Date(Date.now() + 9 * 3600 * 1000);
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(now.getUTCDate()).padStart(2, '0');
-  const startOfYear = new Date(Date.UTC(y, 0, 1));
-  const dayOfYear = Math.floor((Date.UTC(y, now.getUTCMonth(), now.getUTCDate()) - startOfYear) / 86400000) + 1;
-  const wk = String(Math.ceil(dayOfYear / 7)).padStart(2, '0');
-  return { dailyKey: `${y}-${m}-${d}`, weeklyKey: `${y}-W${wk}` };
+  // Exact KST (UTC+9) midnight boundaries; weekly resets every Monday 00:00 KST (ISO-8601 week)
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(kst.getUTCDate()).padStart(2, '0');
+
+  const iso = new Date(Date.UTC(y, kst.getUTCMonth(), kst.getUTCDate()));
+  const dayNum = iso.getUTCDay() || 7; // Mon=1 .. Sun=7
+  iso.setUTCDate(iso.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(iso.getUTCFullYear(), 0, 1));
+  const wk = String(Math.ceil((((iso - yearStart) / 86400000) + 1) / 7)).padStart(2, '0');
+  return { dailyKey: `${y}-${m}-${d}`, weeklyKey: `${iso.getUTCFullYear()}-W${wk}` };
 }
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
