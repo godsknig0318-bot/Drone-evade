@@ -403,23 +403,65 @@
     #chat-panel.typing .chat-form { display: flex; }
     #chat-input { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.3); background: rgba(2,6,23,0.75); color: #f8fafc; font-size: 11.5px; outline: none; }
     #chat-send { padding: 5px 9px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.55); background: rgba(56,189,248,0.24); color: #e0f2fe; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-    /* Portrait: match landscape — chat sits cleanly ABOVE bottom-left DASH button */
+    /* Portrait: 2-row HUD, clean chat↔dash separation (≥30px gap above dash button) */
     @media (orientation: portrait) {
       #chat-widget {
         left: max(12px, env(safe-area-inset-left));
-        bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 21vmin, 118px) + 26px);
+        bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 21vmin, 118px) + 46px);
       }
       #chat-panel { width: min(220px, 56vw); }
       #chat-list { max-height: 112px; }
-      #hud { gap: 4px; }
-      .hud-group { flex-wrap: nowrap; gap: 4px; min-width: 0; }
+      #hud {
+        display: grid;
+        grid-template-columns: auto auto auto minmax(0, 1fr);
+        align-items: start;
+        column-gap: 4px;
+        row-gap: 4px;
+        padding-bottom: 4px;
+      }
+      .hud-group { display: contents; }
+      .hud-group > .hud-pill:nth-child(1) { grid-column: 1; grid-row: 1; }
+      .hud-group > .hud-pill:nth-child(2) { grid-column: 2; grid-row: 1; }
+      .hud-group > .hud-pill:nth-child(4) { grid-column: 3; grid-row: 1; }
       .hud-pill { padding: 4px 6px; min-width: 0; }
       .hud-value { font-size: 12px; }
       .hud-label { font-size: 8px; }
-      .hud-actions { gap: 4px; }
-      .icon-btn { width: 32px; height: 32px; font-size: 14px; border-radius: 8px; }
-      #status-bars { top: calc(52px + env(safe-area-inset-top)); }
-      #rank-widget { top: calc(126px + env(safe-area-inset-top)); }
+      .hud-actions {
+        grid-column: 4;
+        grid-row: 1;
+        justify-self: end;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .icon-btn { width: 32px; height: 32px; font-size: 14px; border-radius: 8px; flex-shrink: 0; }
+      #hud-combo-pill {
+        grid-column: 1;
+        grid-row: 2;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 4px;
+        row-gap: 1px;
+        padding: 3px 6px;
+        width: fit-content;
+      }
+      #hud-combo-pill .hud-label { font-size: 7.5px; }
+      #hud-combo-pill .hud-value { font-size: 11px; line-height: 1.1; }
+      #hud-combo-pill .combo-bar-wrap { width: 100%; height: 2px; margin-top: 1px; }
+      #hud-ping-pill {
+        grid-column: 2;
+        grid-row: 2;
+        flex-direction: row;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 6px;
+        min-width: 0;
+        width: fit-content;
+      }
+      #hud-ping-pill .hud-label { font-size: 7.5px; }
+      #hud-ping-pill .hud-value, #hud-ping { font-size: 11px; line-height: 1.1; }
+      #status-bars { top: calc(84px + env(safe-area-inset-top)); }
+      #rank-widget { top: calc(96px + env(safe-area-inset-top)); }
       #control-hint { display: none; }
     }
     /* Landscape: chat sits cleanly ABOVE bottom-left DASH button */
@@ -861,9 +903,28 @@
     #hud-ping-pill { min-width: 52px; }
     #hud-ping { font-size: 13px; }
     @media (orientation: portrait) {
-      #hud-ping-pill { min-width: 44px; padding: 4px 5px; }
+      #hud-ping-pill { min-width: 0; padding: 3px 6px; }
       #hud-ping { font-size: 11px; }
       .lobby-ping-chip { padding: 4px 7px; font-size: 10px; }
+    }
+    @media (orientation: portrait) and (max-width: 400px) {
+      .lobby-topbar { flex-wrap: wrap; gap: 6px; min-width: 0; }
+      .lobby-agent-card {
+        min-width: 0;
+        max-width: 100%;
+        padding: 4px 8px 4px 5px;
+        gap: 6px;
+      }
+      .lobby-avatar { width: 30px; height: 30px; }
+      .lobby-agent-info { min-width: 0; }
+      #overlay-title .title-badge-chip { font-size: 9.5px; padding: 1px 5px; white-space: nowrap; }
+      .lobby-scrap-row { font-size: 11px; gap: 3px; white-space: nowrap; }
+      .lobby-scrap-lbl { font-size: 9.5px; white-space: nowrap; }
+      #home-scrap { white-space: nowrap; }
+      .lobby-top-actions { gap: 5px; flex-shrink: 0; margin-left: auto; }
+      .lobby-ping-chip { padding: 3px 6px; font-size: 9.5px; }
+      #overlay-title .lang-toggle { padding: 4px 8px; font-size: 10px; white-space: nowrap; }
+      .lobby-icon-btn { width: 30px; height: 30px; font-size: 13px; flex-shrink: 0; }
     }
     @media (orientation: landscape) and (max-height: 559px) {
       .lobby-ping-chip { padding: 3px 7px; font-size: 9.5px; }
