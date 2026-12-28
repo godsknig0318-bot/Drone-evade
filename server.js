@@ -16,12 +16,12 @@ const TICK_HZ = 25;
 const DT = 1 / TICK_HZ;
 
 const CHANNEL_PRESETS = {
-  'asia-normal': { id: 'asia-normal', name: 'ASIA · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0 },
-  'asia-hard':   { id: 'asia-hard',   name: 'ASIA · HARD x1.3', cap: 25, speedMult: 1.18, scoreMult: 1.3 },
-  'eu-normal':   { id: 'eu-normal',   name: 'EUROPE · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0 },
-  'eu-hard':     { id: 'eu-hard',     name: 'EUROPE · HARD x1.3', cap: 25, speedMult: 1.18, scoreMult: 1.3 },
-  'na-normal':   { id: 'na-normal',   name: 'AMERICAS · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0 },
-  'na-hard':     { id: 'na-hard',     name: 'AMERICAS · HARD x1.3', cap: 25, speedMult: 1.18, scoreMult: 1.3 }
+  'asia-normal': { id: 'asia-normal', name: 'ASIA · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0, blastMult: 1.0, spawnMult: 1.0, scrapMult: 1.0, dashCd: 1.75 },
+  'asia-hard':   { id: 'asia-hard',   name: 'ASIA · HARD x1.5', cap: 25, speedMult: 1.18, scoreMult: 1.5, blastMult: 1.15, spawnMult: 0.80, scrapMult: 1.4, dashCd: 1.54 },
+  'eu-normal':   { id: 'eu-normal',   name: 'EUROPE · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0, blastMult: 1.0, spawnMult: 1.0, scrapMult: 1.0, dashCd: 1.75 },
+  'eu-hard':     { id: 'eu-hard',     name: 'EUROPE · HARD x1.5', cap: 25, speedMult: 1.18, scoreMult: 1.5, blastMult: 1.15, spawnMult: 0.80, scrapMult: 1.4, dashCd: 1.54 },
+  'na-normal':   { id: 'na-normal',   name: 'AMERICAS · NORMAL', cap: 25, speedMult: 1.0, scoreMult: 1.0, blastMult: 1.0, spawnMult: 1.0, scrapMult: 1.0, dashCd: 1.75 },
+  'na-hard':     { id: 'na-hard',     name: 'AMERICAS · HARD x1.5', cap: 25, speedMult: 1.18, scoreMult: 1.5, blastMult: 1.15, spawnMult: 0.80, scrapMult: 1.4, dashCd: 1.54 }
 };
 
 const PILOT_COLORS = ['#38bdf8', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#60a5fa', '#facc15', '#2dd4bf'];
@@ -779,7 +779,10 @@ function spawnDroneInChannel(ch, typeOverride = null) {
   let type = typeOverride;
   if (!type) {
     const r = Math.random();
-    if (ch.wave >= 2 && r > 0.72) type = 'heavy';
+    const isHardCh = String(ch.id || '').endsWith('-hard');
+    const heavyWave = isHardCh ? 1 : 2;
+    const heavyCut = isHardCh ? 0.68 : 0.72;
+    if (ch.wave >= heavyWave && r > heavyCut) type = 'heavy';
     else if (r > 0.44) type = 'fast';
     else type = 'std';
   }
@@ -790,7 +793,9 @@ function spawnDroneInChannel(ch, typeOverride = null) {
     fast:  { radius: 9,  speed: 256 * speedScale, turnRate: 1.98, armDist: 62, fuseTime: 0.38, blastRadius: 54, scoreVal: 180 },
     heavy: { radius: 17, speed: 122 * speedScale, turnRate: 2.25, armDist: 108, fuseTime: 0.82, blastRadius: 98, scoreVal: 260 }
   };
-  const d = defs[type];
+  const baseDef = defs[type];
+  const blastMult = ch.blastMult || (String(ch.id || '').endsWith('-hard') ? 1.15 : 1.0);
+  const d = { ...baseDef, blastRadius: Math.round(baseDef.blastRadius * blastMult) };
   ch.drones.push({
     id: ch.nextDroneId++,
     type,
@@ -1036,10 +1041,11 @@ function validateRunStats(p, ch) {
     return { ok: false, reason: `time_mismatch:client=${clientElapsed.toFixed(2)}>server=${serverElapsed.toFixed(2)}+2` };
   }
 
-  const modeMult = isHard ? 1.3 : 1.0;
-  // Generous physical upper bounds to prevent false positives on skilled/lucky chain runs
-  const maxKills = Math.max(12, Math.ceil(serverElapsed * 6));
-  const maxNearMiss = Math.max(10, Math.ceil(serverElapsed * 5));
+  const modeMult = isHard ? 1.5 : 1.0;
+  const scrapMult = isHard ? 1.4 : 1.0;
+  // Generous physical upper bounds synced with HARD spawn/blast/score/SCRAP bonuses
+  const maxKills = Math.max(12, Math.ceil(serverElapsed * (isHard ? 8 : 6)));
+  const maxNearMiss = Math.max(10, Math.ceil(serverElapsed * (isHard ? 6 : 5)));
   const maxWave = Math.max(3, Math.floor(serverElapsed / 4) + 3);
   const maxScore = Math.max(600, Math.ceil((serverElapsed * 45 + kills * 220 + nearMisses * 60 + itemsPicked * 80) * modeMult * 2.5));
 
@@ -1050,7 +1056,8 @@ function validateRunStats(p, ch) {
 
   const safeScore = Math.floor(rawScore);
   const safeTime = Number(Math.min(clientElapsed, serverElapsed).toFixed(1));
-  const earnedScrap = Math.max(0, Math.floor(safeScore / 100) + Math.floor(kills) * 2 + Math.floor(itemsPicked) * 5);
+  const baseScrap = Math.floor(safeScore / 100) + Math.floor(kills) * 2 + Math.floor(itemsPicked) * 5;
+  const earnedScrap = Math.max(0, Math.floor(baseScrap * scrapMult));
   return {
     ok: true,
     sessionId,
@@ -1059,7 +1066,8 @@ function validateRunStats(p, ch) {
     safeScore,
     safeWave: Math.floor(wave),
     safeKills: Math.floor(kills),
-    earnedScrap
+    earnedScrap,
+    scrapBonusPct: isHard ? 40 : 0
   };
 }
 
@@ -1145,6 +1153,7 @@ function killPlayer(ch, p) {
     y: p.y,
     score: finalScore,
     earnedScrap: verifiedScrap,
+    scrapBonusPct: check.ok ? (check.scrapBonusPct || 0) : 0,
     wave: p.wave,
     kills: p.kills,
     heavyKills: p.heavyKills || 0,
@@ -1271,7 +1280,10 @@ function stepChannel(ch) {
   // Drone spawning scales smoothly with wave & online players
   ch.spawnTimer -= DT;
   const maxDrones = Math.min(32, 6 + ch.wave * 2 + alivePlayers.length * 2);
-  const spawnInterval = Math.max(0.40, 1.55 - (ch.wave - 1) * 0.10 - Math.min(0.25, alivePlayers.length * 0.04));
+  const isHardSpawn = String(ch.id || '').endsWith('-hard');
+  const spawnMult = ch.spawnMult || (isHardSpawn ? 0.80 : 1.0);
+  const baseInterval = Math.max(0.40, 1.55 - (ch.wave - 1) * 0.10 - Math.min(0.25, alivePlayers.length * 0.04));
+  const spawnInterval = Math.max(0.32, baseInterval * spawnMult);
   if (ch.spawnTimer <= 0 && ch.drones.length < maxDrones) {
     spawnDroneInChannel(ch);
     if (ch.wave >= 2 && Math.random() < 0.4 && ch.drones.length < maxDrones) {
@@ -1613,7 +1625,7 @@ io.on('connection', (socket) => {
     }
     p.dashTime = 0.17;
     p.invulnTime = Math.max(p.invulnTime, 0.25);
-    p.dashCooldown = 1.75;
+    p.dashCooldown = ch.dashCd || (String(ch.id || '').endsWith('-hard') ? 1.54 : 1.75);
     ch.events.push({ kind: 'dash', id: p.id, x: p.x, y: p.y, angle: p.angle });
   });
 

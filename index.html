@@ -1078,7 +1078,7 @@
               </div>
               <div class="mode-toggle-row" id="mode-toggle-row">
                 <button type="button" class="mode-btn active" data-mode="normal"><span class="ch-dot"></span><span>NORMAL · x1.0</span></button>
-                <button type="button" class="mode-btn" data-mode="hard"><span class="ch-dot hard"></span><span>HARD · x1.3</span></button>
+                <button type="button" class="mode-btn" data-mode="hard"><span class="ch-dot hard"></span><span>HARD · x1.5</span></button>
               </div>
             </div>
 
@@ -2154,7 +2154,9 @@
             document.getElementById('stat-wave').textContent = String(ev.wave);
             const rewardEl = document.getElementById('over-reward');
             if (rewardEl) {
-              let html = isEnLang() ? `<div>⚙ <strong>+${earnedScrap.toLocaleString()} Scrap</strong> earned (Total: ${profile.scrap.toLocaleString()})</div>` : `<div>⚙ <strong>+${earnedScrap.toLocaleString()} 스크랩</strong> 획득 (보유: ${profile.scrap.toLocaleString()})</div>`;
+              const bonusPct = Number(ev.scrapBonusPct) || ((ev.channelId === 'hard' || String(ev.channelId || '').endsWith('-hard')) ? 40 : 0);
+              const bonusTag = bonusPct > 0 ? (isEnLang() ? ` <span style="color:#fb7185;font-weight:800;">· Overdrive +${bonusPct}%</span>` : ` <span style="color:#fb7185;font-weight:800;">· 과부하 보너스 +${bonusPct}%</span>`) : '';
+              let html = isEnLang() ? `<div>⚙ <strong>+${earnedScrap.toLocaleString()} Scrap</strong> earned${bonusTag} (Total: ${profile.scrap.toLocaleString()})</div>` : `<div>⚙ <strong>+${earnedScrap.toLocaleString()} 스크랩</strong> 획득${bonusTag} (보유: ${profile.scrap.toLocaleString()})</div>`;
               if (newlyUnlocked.length > 0) {
                 html += `<div class="over-unlocks">` + newlyUnlocked.map(t => `<span class="title-badge-chip" style="color:${t.color};">🎉 ${locTitle(t)} ${isEnLang() ? 'Unlocked!' : '해금!'}</span>`).join('') + `</div>`;
               }
@@ -2303,7 +2305,7 @@
         if (!me || !me.alive || me.dashCooldown > 0) return;
         me.angle = angle;
         me.dashTime = 0.17;
-        me.dashCooldown = 1.15;
+        me.dashCooldown = soloState.isHard ? 1.54 : 1.75;
         predLocal.dashTime = 0.17;
         beep(660, 260, 0.11, 'sine', 0.06);
       }
@@ -2338,11 +2340,11 @@
           vx: 0, vy: 0,
           angle: Math.atan2(target.y - y, target.x - x),
           radius: type === 'heavy' ? 17 : (type === 'fast' ? 11 : 13),
-          speed: (type === 'fast' ? 215 : (type === 'heavy' ? 132 : 168)) * (st.isHard ? 1.16 : 1.0) * (1 + Math.min(0.45, st.wave * 0.045)),
+          speed: (type === 'fast' ? 215 : (type === 'heavy' ? 132 : 168)) * (st.isHard ? 1.18 : 1.0) * (1 + Math.min(0.45, st.wave * 0.045)),
           armed: false,
           fuse: 0,
           fuseTime: type === 'fast' ? 0.55 : (type === 'heavy' ? 0.9 : 0.7),
-          blastRadius: type === 'heavy' ? 135 : (type === 'fast' ? 88 : 108),
+          blastRadius: Math.round((type === 'heavy' ? 135 : (type === 'fast' ? 88 : 108)) * (st.isHard ? 1.15 : 1.0)),
           dead: false
         });
       }
@@ -2533,7 +2535,7 @@
           const cap = Math.min(18, 5 + s.wave * 2 + (s.isHard ? 2 : 0));
           if (s.spawnTimer <= 0 && s.drones.length < cap) {
             soloSpawnDrone(s);
-            s.spawnTimer = Math.max(0.55, 1.85 - s.wave * 0.12);
+            s.spawnTimer = Math.max(0.32, (1.85 - s.wave * 0.12) * (s.isHard ? 0.80 : 1.0));
           }
 
           const alive = s.players.filter(p => p.alive);
@@ -4683,13 +4685,13 @@
           'Chain-detonate 3 drones with DASH for massive combo!',
           'Grab EMP pulses to slow every incoming drone at once.',
           'All servers share unified Global Weekly & All-Time rankings!',
-          'HARD mode boosts score multiplier by x1.3.'
+          'HARD mode boosts score multiplier by x1.5 (SCRAP +40%).'
         ];
         const tipsKo = [
           '대시로 드론 3대를 동시에 유폭시키면 높은 콤보!',
           'EMP 아이템을 먹으면 모든 드론이 한꺼번에 느려집니다.',
           '모든 대륙 서버는 통합 이번 주·전체 랭킹을 공유합니다!',
-          'HARD 모드는 점수 배율이 x1.3으로 올라갑니다.'
+          'HARD 모드는 점수 배율이 x1.5, 스크랩 보상이 +40% 올라갑니다.'
         ];
 
         let delayTimer = null;
