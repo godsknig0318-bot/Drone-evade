@@ -1986,7 +1986,8 @@
       const ensureAudio = () => {
         if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-        if (!audioUnlocked) {
+        const curEl = bgmEls[desiredBgmKey || activeBgmKey];
+        if (!audioUnlocked || (curEl && curEl.paused && !muted && !bgmMuted && !document.hidden)) {
           audioUnlocked = true;
           playBgm(desiredBgmKey || 'lobby', bgmDucked);
         }
@@ -3168,6 +3169,21 @@
         if (!muted && bgmMuted && sfxMuted) { bgmMuted = false; sfxMuted = false; }
         playBgm(desiredBgmKey || 'lobby', bgmDucked);
         syncAudioUi();
+      // Try playing lobby BGM immediately on load (works when browser allows autoplay; silently falls back to first gesture if blocked)
+      (function tryInitialLobbyBgm() {
+        if (muted || bgmMuted || document.hidden) return;
+        const el = getBgmEl('lobby');
+        if (!el) return;
+        activeBgmKey = 'lobby';
+        desiredBgmKey = 'lobby';
+        try {
+          el.volume = bgmTargetVol('lobby');
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { audioUnlocked = true; }).catch(() => { audioUnlocked = false; });
+          }
+        } catch {}
+      })();
       });
       const settingsOverlay = document.getElementById('overlay-settings');
       const openSettings = (e) => {
