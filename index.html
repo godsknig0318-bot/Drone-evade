@@ -240,8 +240,90 @@
     .revive-scrap-btn { flex: 0 0 auto; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(251,191,36,0.55); background: rgba(251,191,36,0.16); color: #fde68a; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
     .revive-scrap-btn.full { flex: 1; width: 100%; }
     .revive-scrap-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    #server-wake-banner { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 100; padding: 7px 14px; border-radius: 999px; background: rgba(2,6,23,0.9); border: 1px solid rgba(56,189,248,0.65); color: #bae6fd; font-size: 12px; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,0.45); pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
-    #server-wake-banner.hidden { display: none !important; }
+    #wake-screen {
+      position: fixed; inset: 0; z-index: 120; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px 18px; gap: 14px;
+      background: #04070e;
+      color: #e2e8f0;
+      transition: opacity 0.28s ease;
+    }
+    #wake-screen::before {
+      content: ''; position: absolute; inset: -18px; z-index: -2;
+      background: url('bg-lobby-wide.jpg') center/cover no-repeat;
+      filter: blur(6px) brightness(0.42) saturate(1.1);
+      transform: scale(1.05);
+    }
+    #wake-screen::after {
+      content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 22, 38, 0.28) 0%, rgba(3, 7, 14, 0.88) 78%);
+    }
+    @media (orientation: portrait) {
+      #wake-screen::before { background-image: url('bg-lobby-tall.jpg'); }
+    }
+    #wake-screen.hidden { display: none !important; opacity: 0; pointer-events: none; }
+    .wake-corner { position: absolute; width: 18px; height: 18px; border-color: rgba(34, 211, 238, 0.45); border-style: solid; pointer-events: none; }
+    .wake-corner.tl { top: 14px; left: 14px; border-width: 1.5px 0 0 1.5px; }
+    .wake-corner.tr { top: 14px; right: 14px; border-width: 1.5px 1.5px 0 0; }
+    .wake-corner.bl { bottom: 14px; left: 14px; border-width: 0 0 1.5px 1.5px; }
+    .wake-corner.br { bottom: 14px; right: 14px; border-width: 0 1.5px 1.5px 0; }
+    .wake-logo-wrap { width: min(320px, 74vw); margin-bottom: 2px; }
+    .wake-logo-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 0 22px rgba(34, 211, 238, 0.45)); }
+    .wake-radar { width: min(196px, 46vmin); height: min(196px, 46vmin); position: relative; filter: drop-shadow(0 0 16px rgba(34, 211, 238, 0.35)); }
+    .wake-radar-sweep { transform-origin: 100px 100px; animation: wakeSweep 2.4s linear infinite; }
+    @keyframes wakeSweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .wake-blip { animation: wakeBlip 2.4s ease-in-out infinite; }
+    .wake-blip.b2 { animation-delay: 0.8s; }
+    .wake-blip.b3 { animation-delay: 1.5s; }
+    @keyframes wakeBlip { 0%, 100% { opacity: 0.25; } 35% { opacity: 1; } }
+    .wake-bar-shell {
+      position: relative; width: min(420px, 84vw); height: 14px;
+      border: 1.5px solid rgba(34, 211, 238, 0.62);
+      background:
+        repeating-linear-gradient(90deg, rgba(103, 232, 249, 0.42) 0 2px, transparent 2px 6px) center / 100% 2px no-repeat,
+        rgba(6, 14, 26, 0.84);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      overflow: hidden;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+    }
+    .wake-bar-fill {
+      height: 100%; width: 12%;
+      background: linear-gradient(90deg, #0284c7, #22d3ee, #67e8f9);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.85);
+      transition: width 0.5s ease;
+    }
+    .wake-status-wrap { text-align: center; line-height: 1.38; }
+    .wake-status { font-size: clamp(13px, 2.2vw, 15px); font-weight: 800; letter-spacing: 0.08em; color: #67e8f9; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgba(34, 211, 238, 0.35); }
+    .wake-sub { font-size: 11.5px; color: #94a3b8; margin-top: 3px; }
+    .wake-tip {
+      position: relative; padding: 8px 16px; border-radius: 6px;
+      max-width: min(440px, 88vw); text-align: center;
+      font-size: 12px; color: #e2e8f0; font-weight: 600;
+      background: rgba(8, 18, 32, 0.78);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+    }
+    .wake-tip::before, .wake-tip::after { content: ''; position: absolute; width: 8px; height: 8px; border-color: #22d3ee; border-style: solid; pointer-events: none; }
+    .wake-tip::before { top: -1px; left: -1px; border-width: 1.5px 0 0 1.5px; }
+    .wake-tip::after { bottom: -1px; right: -1px; border-width: 0 1.5px 1.5px 0; }
+    .wake-tip strong { color: #22d3ee; margin-right: 4px; }
+    .wake-regions { display: flex; align-items: center; gap: 10px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+    .wake-reg-btn {
+      padding: 7px 18px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.72); color: #94a3b8;
+      font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
+      transition: all 0.16s ease;
+    }
+    .wake-reg-btn.active {
+      border-color: #22d3ee; color: #ecfeff;
+      background: rgba(14, 165, 233, 0.22);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.45);
+    }
+    @media (max-height: 520px) {
+      #wake-screen { gap: 8px; padding: 10px 14px; }
+      .wake-logo-wrap { width: 200px; }
+      .wake-radar { width: 112px; height: 112px; }
+    }
     .revive-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .revive-msg { font-size: 11px; color: #fde68a; min-height: 14px; }
     #mock-ad-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(2,6,23,0.88); display: flex; align-items: center; justify-content: center; padding: 18px; }
@@ -770,7 +852,60 @@
   </style>
 </head>
 <body>
-  <div id="server-wake-banner" class="hidden">⏳ 서버를 깨우는 중입니다... (첫 접속 시 최대 약 50초 소요)</div>
+  <div id="wake-screen" class="hidden" role="status" aria-live="polite">
+    <span class="wake-corner tl"></span><span class="wake-corner tr"></span>
+    <span class="wake-corner bl"></span><span class="wake-corner br"></span>
+    <div class="wake-logo-wrap"><svg class="wake-logo-svg" viewBox="0 0 360 124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DRONE EVADE">
+      <defs>
+        <linearGradient id="wkMetalCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#f0fdff"/>
+          <stop offset="38%" stop-color="#bae6fd"/>
+          <stop offset="68%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#0e7490"/>
+        </linearGradient>
+      </defs>
+      <text x="180" y="54" text-anchor="middle" transform="skewX(-8) translate(6,0)" font-family="'Arial Black', Impact, system-ui, sans-serif" font-weight="900" font-size="60" letter-spacing="4" fill="url(#wkMetalCyan)" stroke="#082f49" stroke-width="3" paint-order="stroke fill">DRONE</text>
+      <text x="180" y="108" text-anchor="middle" transform="skewX(-8) translate(14,0)" font-family="'Arial Black', Impact, system-ui, sans-serif" font-weight="900" font-size="56" letter-spacing="5" fill="url(#wkMetalCyan)" stroke="#082f49" stroke-width="3" paint-order="stroke fill">EVADE</text>
+    </svg></div>
+    <svg class="wake-radar" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <radialGradient id="wakeSweepGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.38"/>
+          <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.02"/>
+        </radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="88" fill="rgba(6,16,30,0.45)" stroke="#22d3ee" stroke-width="2"/>
+      <circle cx="100" cy="100" r="81" fill="none" stroke="rgba(34,211,238,0.28)" stroke-width="1" stroke-dasharray="4 6"/>
+      <circle cx="100" cy="100" r="62" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="1"/>
+      <circle cx="100" cy="100" r="38" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="1"/>
+      <circle cx="100" cy="100" r="16" fill="none" stroke="rgba(34,211,238,0.4)" stroke-width="1"/>
+      <line x1="12" y1="100" x2="188" y2="100" stroke="rgba(34,211,238,0.28)" stroke-width="1"/>
+      <line x1="100" y1="12" x2="100" y2="188" stroke="rgba(34,211,238,0.28)" stroke-width="1"/>
+      <line x1="100" y1="4" x2="100" y2="12" stroke="#22d3ee" stroke-width="2"/>
+      <line x1="100" y1="188" x2="100" y2="196" stroke="#22d3ee" stroke-width="2"/>
+      <line x1="4" y1="100" x2="12" y2="100" stroke="#22d3ee" stroke-width="2"/>
+      <line x1="188" y1="100" x2="196" y2="100" stroke="#22d3ee" stroke-width="2"/>
+      <g class="wake-radar-sweep">
+        <path d="M100,100 L100,12 A88,88 0 0,1 162,38 Z" fill="url(#wakeSweepGrad)"/>
+        <line x1="100" y1="100" x2="162" y2="38" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <circle class="wake-blip" cx="72" cy="64" r="3" fill="#67e8f9"/>
+      <circle class="wake-blip b2" cx="136" cy="84" r="2.6" fill="#22d3ee"/>
+      <circle class="wake-blip b3" cx="84" cy="134" r="2.4" fill="#a5f3fc"/>
+      <circle cx="100" cy="100" r="3.6" fill="#ecfeff"/>
+    </svg>
+    <div class="wake-bar-shell"><div class="wake-bar-fill" id="wake-bar-fill"></div></div>
+    <div class="wake-status-wrap">
+      <div class="wake-status" id="wake-status">CONNECTING TO ASIA SERVER... 00s</div>
+      <div class="wake-sub" id="wake-sub">First load may take up to ~50s while waking the server</div>
+    </div>
+    <div class="wake-tip" id="wake-tip"></div>
+    <div class="wake-regions" id="wake-regions">
+      <button type="button" class="wake-reg-btn active" data-wreg="asia">ASIA</button>
+      <button type="button" class="wake-reg-btn" data-wreg="eu">EUROPE</button>
+      <button type="button" class="wake-reg-btn" data-wreg="na">AMERICAS</button>
+    </div>
+  </div>
   <div id="game-container">
     <canvas id="game-canvas"></canvas>
     <div id="danger-vignette"></div>
@@ -4117,34 +4252,110 @@
           socket.emit('revivePass:buyWithScrap', { clientId: ensureClientId() });
         });
       }
-      // Render Free tier cold-start banner (shows only if disconnected > 2.5s)
-      (function initWakeBanner() {
-        const wb = document.getElementById('server-wake-banner');
-        if (!wb) return;
-        let wakeTimer = null;
-        const setWakeText = () => {
-          wb.textContent = isEnLang()
-            ? '⏳ Waking up game server... (up to ~50s on first load)'
-            : '⏳ 서버를 깨우는 중입니다... (첫 접속 시 최대 약 50초 소요)';
+      // Mockup-faithful Cyber Neon Arcade cold-start loading screen (only shows if disconnected > 1.5s)
+      (function initWakeScreen() {
+        const ws = document.getElementById('wake-screen');
+        const stEl = document.getElementById('wake-status');
+        const subEl = document.getElementById('wake-sub');
+        const barEl = document.getElementById('wake-bar-fill');
+        const tipEl = document.getElementById('wake-tip');
+        if (!ws) return;
+
+        const tipsEn = [
+          'Chain-detonate 3 drones with DASH for massive combo!',
+          'Grab EMP pulses to slow every incoming drone at once.',
+          'All servers share unified Global Weekly & All-Time rankings!',
+          'HARD mode boosts score multiplier by x1.3.'
+        ];
+        const tipsKo = [
+          '대시로 드론 3대를 동시에 유폭시키면 높은 콤보!',
+          'EMP 아이템을 먹으면 모든 드론이 한꺼번에 느려집니다.',
+          '모든 대륙 서버는 통합 이번 주·전체 랭킹을 공유합니다!',
+          'HARD 모드는 점수 배율이 x1.3으로 올라갑니다.'
+        ];
+
+        let delayTimer = null;
+        let tickTimer = null;
+        let startedAt = 0;
+        let tipIdx = 0;
+
+        const syncRegButtons = () => {
+          const cur = (typeof activeRegion === 'string' && activeRegion) ? activeRegion : 'asia';
+          ws.querySelectorAll('.wake-reg-btn').forEach(b => b.classList.toggle('active', b.dataset.wreg === cur));
         };
+
+        const renderWakeTick = () => {
+          const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+          const secStr = String(sec).padStart(2, '0');
+          const rName = ((typeof activeRegion === 'string' && activeRegion) ? activeRegion : 'asia').toUpperCase();
+          if (stEl) stEl.textContent = isEnLang()
+            ? `CONNECTING TO ${rName} SERVER... ${secStr}s`
+            : `${rName} 서버 연결 중... ${secStr}s`;
+          if (subEl) subEl.textContent = isEnLang()
+            ? 'First load may take up to ~50s while waking the server'
+            : '첫 접속 시 서버를 깨우는 데 최대 약 50초 소요됩니다';
+          if (barEl) {
+            const pct = Math.min(92, 10 + (1 - Math.exp(-sec / 18)) * 84);
+            barEl.style.width = `${pct.toFixed(1)}%`;
+          }
+          if (tipEl) {
+            const list = isEnLang() ? tipsEn : tipsKo;
+            const curTip = list[Math.floor(sec / 4.5) % list.length];
+            tipEl.innerHTML = `<strong>TIP:</strong> ${curTip}`;
+          }
+          syncRegButtons();
+        };
+
+        const showWake = () => {
+          if (socket && socket.connected) return;
+          startedAt = Date.now();
+          renderWakeTick();
+          ws.classList.remove('hidden');
+          ws.style.display = 'flex';
+          ws.style.opacity = '1';
+          if (!tickTimer) tickTimer = setInterval(renderWakeTick, 500);
+        };
+
         const scheduleWake = () => {
-          if (wakeTimer) return;
-          wakeTimer = setTimeout(() => {
-            if (!socket || !socket.connected) {
-              setWakeText();
-              wb.classList.remove('hidden');
-            }
-          }, 2500);
+          if (delayTimer || (socket && socket.connected)) return;
+          delayTimer = setTimeout(() => {
+            delayTimer = null;
+            if (!socket || !socket.connected) showWake();
+          }, 1500);
         };
+
         const hideWake = () => {
-          if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
-          wb.classList.add('hidden');
+          if (delayTimer) { clearTimeout(delayTimer); delayTimer = null; }
+          if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+          if (barEl) barEl.style.width = '100%';
+          ws.classList.add('hidden');
+          ws.style.display = 'none';
+          ws.style.opacity = '0';
         };
+
+        ws.querySelectorAll('.wake-reg-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const reg = btn.dataset.wreg;
+            if (!reg || typeof REGION_SERVERS === 'undefined' || !REGION_SERVERS[reg]) return;
+            activeRegion = reg;
+            try { localStorage.setItem('drone_region', reg); } catch {}
+            if (typeof activeChannelId === 'string') {
+              const mode = activeChannelId.endsWith('-hard') ? 'hard' : 'normal';
+              activeChannelId = `${reg}-${mode}`;
+              try { localStorage.setItem('drone_channel', activeChannelId); } catch {}
+            }
+            if (typeof updateRegionUI === 'function') updateRegionUI();
+            if (socket && typeof socket.switchServer === 'function') socket.switchServer(REGION_SERVERS[reg]);
+            startedAt = Date.now();
+            renderWakeTick();
+          });
+        });
+
         if (socket && socket.connected) hideWake(); else scheduleWake();
         socket.on('connect', hideWake);
         socket.on('disconnect', scheduleWake);
       })();
-      const btnWatchRevive = document.getElementById('btn-watch-revive');
+            const btnWatchRevive = document.getElementById('btn-watch-revive');
       if (btnWatchRevive) {
         btnWatchRevive.addEventListener('click', () => {
           if (reviveState.busy || reviveState.active) return;
