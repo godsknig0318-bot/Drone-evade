@@ -623,6 +623,7 @@ function spawnBotInChannel(ch) {
     dashTime: 0,
     dashCooldown: 0,
     score: 0,
+    scoreLedger: { surv: 0, kill: 0, nearMiss: 0, item: 0 },
     combo: 1,
     comboTimer: 0,
     wave: 1,
@@ -918,6 +919,16 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000).unref();
 
+function addPlayerScore(p, category, amount) {
+  const val = Number(amount);
+  if (!p || !Number.isFinite(val) || val <= 0) return;
+  p.score += val;
+  if (!p.scoreLedger) {
+    p.scoreLedger = { surv: 0, kill: 0, nearMiss: 0, item: 0 };
+  }
+  p.scoreLedger[category] = (p.scoreLedger[category] || 0) + val;
+}
+
 function detonateDrone(ch, drone, byChain = false, creditPlayer = null, depth = 0, chainTracker = null) {
   if (drone.dead) return;
   drone.dead = true;
@@ -940,7 +951,7 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null, depth = 
       creditPlayer.chains3 = (creditPlayer.chains3 || 0) + 1;
     }
     const pts = drone.scoreVal * creditPlayer.combo * (byChain ? 1.25 : 1) * ch.scoreMult;
-    creditPlayer.score += pts;
+    addPlayerScore(creditPlayer, 'kill', pts);
     if (byChain) {
       creditPlayer.combo = Math.min(4, creditPlayer.combo + 1);
       creditPlayer.comboTimer = 3.0;
@@ -1038,21 +1049,20 @@ function validateRunStats(p, ch) {
     if (!Number.isFinite(v) || v < 0) return { ok: false, reason: `invalid_number:${k}=${v}` };
   }
   if (clientElapsed > serverElapsed + 2.0) {
-    return { ok: false, reason: `time_mismatch:client=${clientElapsed.toFixed(2)}>server=${serverElapsed.toFixed(2)}+2` };
+    return { ok: false, soft: true, reason: `time_mismatch:client=${clientElapsed.toFixed(2)}>server=${serverElapsed.toFixed(2)}+2` };
   }
 
   const modeMult = isHard ? 1.5 : 1.0;
   const scrapMult = isHard ? 1.4 : 1.0;
-  // Generous physical upper bounds synced with HARD spawn/blast/score/SCRAP bonuses
-  const maxKills = Math.max(12, Math.ceil(serverElapsed * (isHard ? 8 : 6)));
-  const maxNearMiss = Math.max(10, Math.ceil(serverElapsed * (isHard ? 6 : 5)));
+  // Exact server-authoritative ledger check (immune to combo/chain/balance changes)
   const maxWave = Math.max(3, Math.floor(serverElapsed / 4) + 3);
-  const maxScore = Math.max(600, Math.ceil((serverElapsed * 45 + kills * 220 + nearMisses * 60 + itemsPicked * 80) * modeMult * 2.5));
+  if (wave > maxWave) return { ok: false, soft: true, reason: `wave_cap:${wave}>${maxWave}` };
 
-  if (kills > maxKills) return { ok: false, reason: `kills_cap:${kills}>${maxKills}` };
-  if (nearMisses > maxNearMiss) return { ok: false, reason: `nearmiss_cap:${nearMisses}>${maxNearMiss}` };
-  if (wave > maxWave) return { ok: false, reason: `wave_cap:${wave}>${maxWave}` };
-  if (rawScore > maxScore) return { ok: false, reason: `score_cap:${Math.floor(rawScore)}>${maxScore}` };
+  const ledger = p.scoreLedger || { surv: 0, kill: 0, nearMiss: 0, item: 0 };
+  const ledgerTotal = Number(ledger.surv || 0) + Number(ledger.kill || 0) + Number(ledger.nearMiss || 0) + Number(ledger.item || 0);
+  if (!Number.isFinite(ledgerTotal) || Math.abs(rawScore - ledgerTotal) > 1.0) {
+    return { ok: false, soft: true, reason: `ledger_mismatch:score=${rawScore.toFixed(2)}!=ledger=${ledgerTotal.toFixed(2)}` };
+  }
 
   const safeScore = Math.floor(rawScore);
   const safeTime = Number(Math.min(clientElapsed, serverElapsed).toFixed(1));
@@ -1130,9 +1140,18 @@ function killPlayer(ch, p) {
   let verifiedScrap = 0;
   let finalScore = Math.floor(p.score || 0);
   let finalTime = p.elapsed || 0;
+  const chIsHard = String((ch && ch.id) || '').endsWith('-hard') || (ch && ch.id) === 'hard';
   if (!check.ok) {
-    console.warn(`[ANTI_CHEAT] rejected run user=${p.name} cid=${p.clientId || 'none'} ch=${ch.id} reason=${check.reason}`);
-    finalScore = 0;
+    if (check.soft) {
+      const scrapMult = chIsHard ? 1.4 : 1.0;
+      const baseScrap = Math.floor(finalScore / 100) + Math.floor(p.kills || 0) * 2 + Math.floor(p.itemsPicked || 0) * 5;
+      verifiedScrap = Math.max(0, Math.floor(baseScrap * scrapMult));
+      if (p.sessionId) markSessionSubmitted(p.sessionId);
+      console.warn(`[ANTI_CHEAT] rank_held user=${p.name} cid=${p.clientId || 'none'} ch=${ch.id} score=${finalScore} reason=${check.reason}`);
+    } else {
+      console.warn(`[ANTI_CHEAT] rejected run user=${p.name} cid=${p.clientId || 'none'} ch=${ch.id} reason=${check.reason}`);
+      finalScore = 0;
+    }
   } else {
     markSessionSubmitted(check.sessionId);
     verifiedScrap = check.earnedScrap;
@@ -1153,7 +1172,7 @@ function killPlayer(ch, p) {
     y: p.y,
     score: finalScore,
     earnedScrap: verifiedScrap,
-    scrapBonusPct: check.ok ? (check.scrapBonusPct || 0) : 0,
+    scrapBonusPct: (check.ok || check.soft) ? (chIsHard ? 40 : 0) : 0,
     wave: p.wave,
     kills: p.kills,
     heavyKills: p.heavyKills || 0,
@@ -1209,7 +1228,7 @@ function stepChannel(ch) {
         p.vx = 0; p.vy = 0; p.ix = 0; p.iy = 0;
         p.alive = true;
         if (p.isBot) {
-          p.score = 0; p.elapsed = 0; p.wave = 1; p.kills = 0; p.combo = 1; p.invulnTime = 2.0;
+          p.score = 0; p.scoreLedger = { surv: 0, kill: 0, nearMiss: 0, item: 0 }; p.elapsed = 0; p.wave = 1; p.kills = 0; p.combo = 1; p.invulnTime = 2.0;
         } else {
           p.invulnTime = 3.0;
         }
@@ -1246,7 +1265,7 @@ function stepChannel(ch) {
       ch.events.push({ kind: 'waveUp', id: p.id, wave: p.wave });
     }
 
-    p.score += DT * 18 * p.combo * ch.scoreMult;
+    addPlayerScore(p, 'surv', DT * 18 * p.combo * ch.scoreMult);
     if (p.combo > 1) {
       p.comboTimer -= DT;
       if (p.comboTimer <= 0) p.combo = 1;
@@ -1317,20 +1336,20 @@ function stepChannel(ch) {
         if (it.kind === 'emp') {
           p.empPicked = (p.empPicked || 0) + 1;
           ch.empSlowTimer = 3.2;
-          p.score += 150 * p.combo * ch.scoreMult;
+          addPlayerScore(p, 'item', 150 * p.combo * ch.scoreMult);
           ch.events.push({ kind: 'emp', x: it.x, y: it.y, name: p.name });
         } else if (it.kind === 'shield') {
           if (p.shield < 1) {
             p.shield = 1;
             ch.events.push({ kind: 'pickup', item: 'shield', id: p.id, x: it.x, y: it.y, name: p.name });
           } else {
-            p.score += 200 * p.combo * ch.scoreMult;
+            addPlayerScore(p, 'item', 200 * p.combo * ch.scoreMult);
             ch.events.push({ kind: 'pickup', item: 'shieldBonus', id: p.id, x: it.x, y: it.y, name: p.name });
           }
         } else if (it.kind === 'speed') {
           p.speedPicked = (p.speedPicked || 0) + 1;
           p.speedBoostTimer = 4.5;
-          p.score += 100 * p.combo * ch.scoreMult;
+          addPlayerScore(p, 'item', 100 * p.combo * ch.scoreMult);
           ch.events.push({ kind: 'pickup', item: 'speed', id: p.id, x: it.x, y: it.y, name: p.name });
         }
         picked = true;
@@ -1387,7 +1406,7 @@ function stepChannel(ch) {
         p.combo = Math.min(4, p.combo + 1);
         p.comboTimer = 3.0;
         const bonus = Math.floor(80 * p.combo * ch.scoreMult);
-        p.score += bonus;
+        addPlayerScore(p, 'nearMiss', bonus);
         p.dashCooldown = Math.max(0, p.dashCooldown - 0.35);
         ch.events.push({ kind: 'nearmiss', id: p.id, x: p.x, y: p.y, bonus });
       }
@@ -1574,6 +1593,7 @@ io.on('connection', (socket) => {
       dashTime: 0,
       dashCooldown: 0,
       score: 0,
+      scoreLedger: { surv: 0, kill: 0, nearMiss: 0, item: 0 },
       combo: 1,
       comboTimer: 0,
       wave: 1,
