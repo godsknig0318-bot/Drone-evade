@@ -8,9 +8,9 @@ const { Server } = require('socket.io');
 const app = express();
 const server = http.createServer(app);
 const ALLOWED_ORIGIN_PATTERNS = [
-  /^https:\/\/([a-z0-9-]+\.)?crazygames\.com$/i,
-  /^https:\/\/([a-z0-9-]+\.)?crazygames-app\.com$/i,
-  /^https:\/\/([a-z0-9-]+\.)?crazygames\.net$/i,
+  /^https:\/\/([a-z0-9-]+\.)*crazygames\.com$/i,
+  /^https:\/\/([a-z0-9-]+\.)*crazygames-app\.com$/i,
+  /^https:\/\/([a-z0-9-]+\.)*crazygames\.net$/i,
   /^https:\/\/drone-evade(-asia|-eu)?\.onrender\.com$/i,
   /^http:\/\/localhost(:\d+)?$/i,
   /^http:\/\/127\.0\.0\.1(:\d+)?$/i
@@ -39,6 +39,25 @@ const io = new Server(server, {
     credentials: false
   }
 });
+// Guarantee CORS headers on /socket.io/socket.io.js & EIO=4 polling requests
+server.prependListener('request', (req, res) => {
+  const origin = req.headers && req.headers.origin;
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+});
+if (io.engine && typeof io.engine.on === 'function') {
+  io.engine.on('headers', (headers, req) => {
+    const origin = req && req.headers && req.headers.origin;
+    if (origin && isAllowedOrigin(origin)) {
+      headers['Access-Control-Allow-Origin'] = origin;
+      headers['Vary'] = 'Origin';
+    }
+  });
+}
 
 const PORT = process.env.PORT || 3000;
 const WORLD_W = 1920;

@@ -5856,6 +5856,13 @@
         setAttr('#btn-fs', 'title', isKo ? '전체화면' : 'Fullscreen');
         setAttr('#btn-mute', 'aria-label', isKo ? '음소거' : 'Mute');
         setTxt('#chip-revive span', isKo ? '♻ 리스폰 대기' : '♻ Respawn Ready');
+        setTxt('#respawn-main', isKo ? '1.6초 후 리스폰' : 'Respawn in 1.6s');
+        try {
+          if (!localStorage.getItem('drone_nick') && typeof nickInput !== 'undefined' && nickInput) {
+            if (!isKo && /^조종사(\d+)$/.test(nickInput.value)) nickInput.value = nickInput.value.replace(/^조종사/, 'Agent');
+            else if (isKo && /^Agent(\d+)$/.test(nickInput.value)) nickInput.value = nickInput.value.replace(/^Agent/, '조종사');
+          }
+        } catch {}
         setTxt('#rank-toggle', isKo ? '🏆 순위' : '🏆 Rank');
         setTxt('.rank-tab[data-tab="live"]', isKo ? '실시간' : 'Live');
         setTxt('.rank-tab[data-tab="daily"]', isKo ? '전체' : 'All-Time');
@@ -5960,7 +5967,7 @@
   <div id="respawn-banner">
     <div class="respawn-pill">
       <div class="respawn-kicker">격추됨 · 부활권 발동</div>
-      <div class="respawn-main" id="respawn-main">1.6초 후 리스폰</div>
+      <div class="respawn-main" id="respawn-main">Respawn in 1.6s</div>
       <div class="respawn-sub">안전 위치로 이동 · 3초 무적</div>
     </div>
   </div>
