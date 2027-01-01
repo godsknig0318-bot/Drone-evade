@@ -1,10 +1,18 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>자폭드론 피하기 — 실시간 멀티 채널</title>
-  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (function () {
+      var h = (window.location.hostname || '').toLowerCase();
+      var src = (h.endsWith('onrender.com') || h === 'localhost' || h === '127.0.0.1')
+        ? '/socket.io/socket.io.js'
+        : 'https://drone-evade.onrender.com/socket.io/socket.io.js';
+      document.write('<script src="' + src + '" crossorigin="anonymous" onerror="window.__SOCKET_IO_FAILED__=true"><\/script>');
+    })();
+  </script>
   <style>
     :root {
       --bg: #070b12;
@@ -300,7 +308,7 @@
     }
     #wake-screen::before {
       content: ''; position: absolute; inset: -18px; z-index: -2;
-      background: url('bg-lobby-wide.jpg') center/cover no-repeat;
+      background: url('./bg-lobby-wide.jpg') center/cover no-repeat;
       filter: blur(6px) brightness(0.42) saturate(1.1);
       transform: scale(1.05);
     }
@@ -309,7 +317,7 @@
       background: radial-gradient(circle at 50% 42%, rgba(8, 22, 38, 0.28) 0%, rgba(3, 7, 14, 0.88) 78%);
     }
     @media (orientation: portrait) {
-      #wake-screen::before { background-image: url('bg-lobby-tall.jpg'); }
+      #wake-screen::before { background-image: url('./bg-lobby-tall.jpg'); }
     }
     #wake-screen.hidden { display: none !important; opacity: 0; pointer-events: none; }
     .wake-corner { position: absolute; width: 18px; height: 18px; border-color: rgba(34, 211, 238, 0.45); border-style: solid; pointer-events: none; }
@@ -514,7 +522,7 @@
     #overlay-title {
       padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
       background-color: #050a14;
-      background-image: url('/bg-lobby-wide.jpg');
+      background-image: url('./bg-lobby-wide.jpg');
       background-position: center center;
       background-size: cover;
       background-repeat: no-repeat;
@@ -525,7 +533,7 @@
     }
     @media (orientation: portrait) {
       #overlay-title {
-        background-image: url('/bg-lobby-tall.jpg');
+        background-image: url('./bg-lobby-tall.jpg');
         background-position: center 42%;
       }
     }
@@ -1215,6 +1223,28 @@
       }
       #overlay-gameover #btn-restart { margin-right: 6px !important; }
     }
+
+    /* CrazyGames desktop iframe preview (800x450 / 907x510): keep readable >=11px text */
+    @media (orientation: landscape) and (min-width: 760px) and (max-height: 559px) {
+      .lobby-ping-chip,
+      #overlay-title .title-badge-chip,
+      .lobby-scrap-row,
+      .lobby-rank-strip,
+      #overlay-title .entry-label,
+      #overlay-title .ch-name,
+      #overlay-title .ch-meta,
+      .mode-btn,
+      #overlay-title .revive-title,
+      #overlay-title .revive-btn,
+      .revive-scrap-btn,
+      .play-sub,
+      #overlay-title .lobby-sub-btns .home-rank-btn,
+      #overlay-title .lang-toggle,
+      #overlay-gameover .stat-box .label {
+        font-size: 11px !important;
+      }
+      .hud-label { font-size: 11px; }
+    }
   </style>
 </head>
 <body>
@@ -1619,7 +1649,8 @@
   <script>
     (() => {
       const WORLD_W = 1920, WORLD_H = 1280;
-      const HIDE_FULLSCREEN_BTN = false || /[?&]hideFullscreen=1/i.test(window.location.search);
+      const HIDE_FULLSCREEN_BTN = true;
+      const CRAZYGAMES_BASIC_MODE = true;
       const SHOW_BOT_TAG = false;
       let soloMode = false;
       let soloLoopId = null;
@@ -2037,9 +2068,9 @@
       } catch {}
 
       const BGM_TRACKS = {
-        lobby:  { src: '/audio/bgm-lobby.mp3',  vol: 0.92 },
-        normal: { src: '/audio/bgm-normal.mp3', vol: 1.00 },
-        hard:   { src: '/audio/bgm-hard.mp3',   vol: 1.00 }
+        lobby:  { src: './audio/bgm-lobby.mp3',  vol: 0.92 },
+        normal: { src: './audio/bgm-normal.mp3', vol: 1.00 },
+        hard:   { src: './audio/bgm-hard.mp3',   vol: 1.00 }
       };
       const bgmEls = {};
       const bgmFades = new Map();
@@ -2189,10 +2220,10 @@
       };
       // --- Preloaded Web Audio SFX Manager (0ms latency, pitch variation, anti-spam guard, auto fallback) ---
       const SFX_SPECS = {
-        dash:       { src: '/audio/dash.mp3',        vol: 0.55, minGapMs: 45, maxActive: 3 },
-        graze:      { src: '/audio/graze.mp3',       vol: 0.50, minGapMs: 45, maxActive: 3 },
-        boomDrone:  { src: '/audio/boom-drone.mp3',  vol: 0.55, minGapMs: 45, maxActive: 4 },
-        boomPlayer: { src: '/audio/boom-player.mp3', vol: 0.75, minGapMs: 80, maxActive: 2 }
+        dash:       { src: './audio/dash.mp3',        vol: 0.55, minGapMs: 45, maxActive: 3 },
+        graze:      { src: './audio/graze.mp3',       vol: 0.50, minGapMs: 45, maxActive: 3 },
+        boomDrone:  { src: './audio/boom-drone.mp3',  vol: 0.55, minGapMs: 45, maxActive: 4 },
+        boomPlayer: { src: './audio/boom-player.mp3', vol: 0.75, minGapMs: 80, maxActive: 2 }
       };
       const sfxBuffers = {};
       const sfxLastAt = {};
@@ -2283,14 +2314,22 @@
 
       // Seamless multi-region Socket.IO proxy (keeps localStorage/account intact across continents)
       let currentServerUrl = REGION_SERVERS[activeRegion] || window.location.origin;
-      let _realSocket = io(currentServerUrl);
+      function _makeSafeSocket(url) {
+        try {
+          if (typeof io === 'function') return io(url);
+        } catch (e) {
+          console.warn('[SOCKET] offline fallback:', e && e.message);
+        }
+        return { on() {}, emit() {}, removeAllListeners() {}, disconnect() {}, connected: false, id: null, io: null };
+      }
+      let _realSocket = _makeSafeSocket(currentServerUrl);
       const _socketHandlers = [];
       const socket = {
-        on(ev, fn) { _socketHandlers.push([ev, fn]); _realSocket.on(ev, fn); },
-        emit(...args) { return _realSocket.emit(...args); },
-        get connected() { return _realSocket.connected; },
-        get id() { return _realSocket.id; },
-        get io() { return _realSocket.io; },
+        on(ev, fn) { _socketHandlers.push([ev, fn]); try { _realSocket.on(ev, fn); } catch {} },
+        emit(...args) { try { return _realSocket.emit(...args); } catch { return undefined; } },
+        get connected() { return Boolean(_realSocket && _realSocket.connected); },
+        get id() { return _realSocket ? _realSocket.id : null; },
+        get io() { return _realSocket ? _realSocket.io : null; },
         switchServer(nextUrl) {
           const target = nextUrl || window.location.origin;
           if (target === currentServerUrl) return;
@@ -2299,8 +2338,8 @@
           latestChannelCounts = {};
           if (typeof updatePingUI === 'function') updatePingUI(null);
           if (typeof renderChannelCounts === 'function') renderChannelCounts();
-          _realSocket = io(currentServerUrl);
-          for (const [ev, fn] of _socketHandlers) _realSocket.on(ev, fn);
+          _realSocket = _makeSafeSocket(currentServerUrl);
+          for (const [ev, fn] of _socketHandlers) { try { _realSocket.on(ev, fn); } catch {} }
         }
       };
       const urlCh = new URLSearchParams(location.search).get('ch');
@@ -5412,7 +5451,7 @@
           title.textContent = isEnLang() ? '5-Min Respawn Pass' : '5분 부활권';
           badge.style.display = 'none';
           timer.style.display = 'none';
-          const adOff = (reviveState.adMode === 'disabled' || reviveState.adMode === 'unavailable');
+          const adOff = CRAZYGAMES_BASIC_MODE || (reviveState.adMode === 'disabled' || reviveState.adMode === 'unavailable');
           desc.textContent = adOff
             ? (isEnLang() ? 'Get 1 safe auto-respawn/match for 5m using Scrap.' : '스크랩으로 5분 동안 매 판 1회 자동 리스폰하세요.')
             : (isEnLang() ? 'Ad or 300 Scrap for 1 auto-respawn/match (5m).' : '광고 시청 또는 스크랩 300으로 5분 부활권을 획득하세요.');
@@ -5452,6 +5491,7 @@
               });
               return;
             }
+            if (CRAZYGAMES_BASIC_MODE) { resolve({ completed: false, error: isEnLang() ? 'Ads are disabled in Basic Launch.' : 'Basic Launch에서는 광고 기능이 비활성화되어 있습니다.' }); return; }
             if (mode === 'mock') {
               const ov = document.getElementById('mock-ad-overlay');
               const fill = document.getElementById('mock-ad-fill');
@@ -5670,7 +5710,7 @@
             const btnWatchRevive = document.getElementById('btn-watch-revive');
       if (btnWatchRevive) {
         btnWatchRevive.addEventListener('click', () => {
-          if (reviveState.busy || reviveState.active) return;
+          if (CRAZYGAMES_BASIC_MODE || reviveState.busy || reviveState.active) return;
           reviveState.busy = true;
           reviveState.message = '';
           renderReviveUI();
@@ -5685,6 +5725,12 @@
       setInterval(() => {
         if (reviveState.active) renderReviveUI();
       }, 500);
+      if (CRAZYGAMES_BASIC_MODE) {
+        const mockOv = document.getElementById('mock-ad-overlay');
+        if (mockOv) { mockOv.classList.add('hidden'); mockOv.style.display = 'none'; }
+        const watchBtn = document.getElementById('btn-watch-revive');
+        if (watchBtn) watchBtn.style.display = 'none';
+      }
       renderReviveUI();
 
       // --- Auto Browser Language Detection & KO/EN Toggle ---

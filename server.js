@@ -7,7 +7,38 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/([a-z0-9-]+\.)?crazygames\.com$/i,
+  /^https:\/\/([a-z0-9-]+\.)?crazygames-app\.com$/i,
+  /^https:\/\/([a-z0-9-]+\.)?crazygames\.net$/i,
+  /^https:\/\/drone-evade(-asia|-eu)?\.onrender\.com$/i,
+  /^http:\/\/localhost(:\d+)?$/i,
+  /^http:\/\/127\.0\.0\.1(:\d+)?$/i
+];
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  return ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin));
+}
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+const io = new Server(server, {
+  cors: {
+    origin(origin, cb) {
+      cb(null, isAllowedOrigin(origin));
+    },
+    methods: ['GET', 'POST'],
+    credentials: false
+  }
+});
 
 const PORT = process.env.PORT || 3000;
 const WORLD_W = 1920;
@@ -980,6 +1011,27 @@ function detonateDrone(ch, drone, byChain = false, creditPlayer = null, depth = 
 
 // --- Anti-Cheat: Server Session Validation, Sanity Caps & Rate Limits ---
 const submittedSessions = new Set();
+const serverWallets = new Map(); // clientId -> server-verified scrap balance (RAM; prevents free pass exploit)
+const walletLocks = new Set();   // clientId currently inside purchase transaction
+
+function getServerScrap(clientId) {
+  const safeId = sanitizeClientId(clientId);
+  if (!safeId) return 0;
+  return Math.max(0, Math.floor(serverWallets.get(safeId) || 0));
+}
+
+function creditServerScrap(clientId, amount) {
+  const safeId = sanitizeClientId(clientId);
+  const val = Math.floor(Number(amount) || 0);
+  if (!safeId || val <= 0) return 0;
+  const next = getServerScrap(safeId) + val;
+  serverWallets.set(safeId, next);
+  if (serverWallets.size > 10000) {
+    const oldest = serverWallets.keys().next().value;
+    serverWallets.delete(oldest);
+  }
+  return next;
+}
 const rateLimitBuckets = new Map(); // key -> { lastAt, hits: number[] }
 
 function markSessionSubmitted(sessionId) {
@@ -1172,6 +1224,7 @@ function killPlayer(ch, p) {
     y: p.y,
     score: finalScore,
     earnedScrap: verifiedScrap,
+    serverScrap: verifiedScrap > 0 ? creditServerScrap(p.clientId, verifiedScrap) : getServerScrap(p.clientId),
     scrapBonusPct: (check.ok || check.soft) ? (chIsHard ? 40 : 0) : 0,
     wave: p.wave,
     kills: p.kills,
@@ -1622,6 +1675,7 @@ io.on('connection', (socket) => {
 
   socket.on('input', (vec = {}) => {
     if (!currentChId) return;
+    if (!checkRateLimit(`input:${socket.id}`, 18, 2800)) return;
     const ch = channels.get(currentChId);
     if (!ch) return;
     const p = ch.players.get(socket.id);
@@ -1632,6 +1686,7 @@ io.on('connection', (socket) => {
 
   socket.on('dash', (payload = {}) => {
     if (!currentChId) return;
+    if (!checkRateLimit(`dash:${socket.id}`, 120, 60)) return;
     const ch = channels.get(currentChId);
     if (!ch) return;
     const p = ch.players.get(socket.id);
@@ -1688,17 +1743,33 @@ io.on('connection', (socket) => {
       socket.emit('revivePass:adError', { message: '사용자 식별자를 확인할 수 없습니다.' });
       return;
     }
-    const rec = getOrCreatePassRecord(safeId);
-    const now = Date.now();
-    if (rec.expiresAt > now) {
-      socket.emit('revivePass:status', getPassStatus(safeId));
+    if (walletLocks.has(safeId)) {
+      socket.emit('revivePass:adError', { message: '이전 구매를 처리 중입니다. 잠시 후 다시 시도해 주세요.' });
       return;
     }
-    rec.expiresAt = now + PASS_DURATION_MS;
-    rec.usesLeft = PASS_MAX_USES;
-    const status = getPassStatus(safeId);
-    socket.emit('revivePass:status', status);
-    socket.emit('revivePass:granted', { ...status, isScrap: true, scrapCost: PASS_SCRAP_COST });
+    walletLocks.add(safeId);
+    try {
+      const rec = getOrCreatePassRecord(safeId);
+      const now = Date.now();
+      if (rec.expiresAt > now) {
+        socket.emit('revivePass:status', getPassStatus(safeId));
+        return;
+      }
+      const curScrap = getServerScrap(safeId);
+      if (curScrap < PASS_SCRAP_COST) {
+        console.warn(`[ANTI_CHEAT] insufficient_scrap user=${safeId} bal=${curScrap} need=${PASS_SCRAP_COST}`);
+        socket.emit('revivePass:adError', { message: `서버 검증 스크랩이 부족합니다. (보유: ${curScrap} / 필요: ${PASS_SCRAP_COST})` });
+        return;
+      }
+      serverWallets.set(safeId, curScrap - PASS_SCRAP_COST);
+      rec.expiresAt = now + PASS_DURATION_MS;
+      rec.usesLeft = PASS_MAX_USES;
+      const status = getPassStatus(safeId);
+      socket.emit('revivePass:status', { ...status, serverScrap: curScrap - PASS_SCRAP_COST });
+      socket.emit('revivePass:granted', { ...status, isScrap: true, scrapCost: PASS_SCRAP_COST, serverScrap: curScrap - PASS_SCRAP_COST });
+    } finally {
+      walletLocks.delete(safeId);
+    }
   });
 
   socket.on('revivePass:sync', (payload = {}) => {
@@ -1749,6 +1820,11 @@ io.on('connection', (socket) => {
       socket.emit('revivePass:adError', { message: '유효하지 않거나 이미 사용된 광고 요청입니다.' });
       return;
     }
+    if (AD_MODE !== 'mock' && now - rec.nonceIssuedAt < 1500) {
+      console.warn(`[ANTI_CHEAT] ad_too_fast cid=${safeId} elapsed=${now - rec.nonceIssuedAt}ms`);
+      socket.emit('revivePass:adError', { message: '광고 시청 시간이 너무 짧습니다.' });
+      return;
+    }
     // Always consume nonce once so duplicate events cannot grant twice
     rec.activeNonce = null;
     rec.nonceIssuedAt = 0;
@@ -1772,6 +1848,7 @@ io.on('connection', (socket) => {
 
   socket.on('setCosmetic', (payload = {}) => {
     if (!currentChId) return;
+    if (!checkRateLimit(`cosmetic:${socket.id}`, 400, 30)) return;
     const ch = channels.get(currentChId);
     if (!ch) return;
     const p = ch.players.get(socket.id);
